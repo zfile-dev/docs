@@ -55,9 +55,13 @@ DOCKER_COMPOSE_TYPE=$(
 # --------------- 脚本元信息 ---------------
 SCRIPT_NAME="ZFile 管理脚本"
 WEB_URL="https://www.zfile.vip"
+DOCS_URL="https://docs.zfile.vip"
 GITHUB_URL="https://github.com/zfile-dev/zfile"
 AUTHOR="Zhao Jun <873019219@qq.com>, QQ: 873019219"
-VERSION="1.1.0"
+VERSION="1.1.2"
+SCRIPT_UPDATE_URL="$DOCS_URL/install.sh"
+AVAILABLE_SCRIPT_VERSION=""
+PROGRAM_RELEASE_URL="https://c.jun6.net/ZFILE-PRO/latest-release.properties"
 
 # --------------- 日志 ---------------
 STEP_NAME=""
@@ -103,14 +107,18 @@ print_section() {
     printf "\n%b\n" "${BOLD}${CYAN}>>> $1${RESET}"
 }
 
-print_kv() {
-    printf "  %b%-18s%b : %s\n" "${BOLD}" "$1" "${RESET}" "$2"
-}
-
-# 中文 key 每字符显示 2 列，按字符数动态补齐到 18 列
+# 标签中的中文占两列，ASCII 占一列。
 print_kv_cn() {
-    local cn_key=$1 value=$2 pad spaces=""
-    pad=$((18 - ${#cn_key} * 2))
+    local cn_key=$1 value=$2 pad spaces="" width=0 i char
+    for ((i=0; i<${#cn_key}; i++)); do
+        char=${cn_key:i:1}
+        if [[ "$char" == [\ -~] ]]; then
+            width=$((width + 1))
+        else
+            width=$((width + 2))
+        fi
+    done
+    pad=$((18 - width))
     [ "$pad" -gt 0 ] && printf -v spaces "%${pad}s" ""
     printf "  %b%s%s%b : %s\n" "${BOLD}" "$cn_key" "$spaces" "${RESET}" "$value"
 }
@@ -118,7 +126,7 @@ print_kv_cn() {
 # --------------- 全局变量 ---------------
 INSTALL_VERSION_MAP=(
     [1]="旧开源版"
-    [2]="统一版"
+    [2]=""
 )
 
 INSTALL_TYPE_MAP=(
@@ -172,6 +180,16 @@ get_container_name() {
     [ "$1" = "1" ] && echo "zfile" || echo "zfile-pro"
 }
 
+installed_container_name() {
+    local name
+    name=$(get_install_info "container_name")
+    if [ "$IS_SCRIPT_INSTALL" = true ] && [ -n "$name" ]; then
+        printf '%s\n' "$name"
+    else
+        get_container_name "$INSTALL_VERSION"
+    fi
+}
+
 get_image_name() {
     local version=$1 mirror=$2
     [ "$version" = "1" ] && echo "$mirror:latest" || echo "$mirror-pro:latest"
@@ -199,18 +217,75 @@ check_port_in_use() {
     return 1
 }
 
-download_file() {
-    local url=$1 file_name=$2
+download_headers() {
+    if command -v wget &>/dev/null; then
+        wget --spider --server-response --timeout=10 --tries=1 --header='Cache-Control: no-cache' "$1" 2>&1
+    elif command -v curl &>/dev/null; then
+        curl -fsSLI --connect-timeout 5 --max-time 10 -H 'Cache-Control: no-cache' "$1"
+    else
+        echo "未安装 wget 或 curl" >&2
+        return 1
+    fi
+}
+
+download_file() (
+    set -e
+    local url=$1 file_name=$2 headers checksum="" actual cache_dir cache_file work_dir
+    cache_dir="$HOME_DIR/.zfile-script/cache"
+    cache_file="$cache_dir/$(basename "$file_name")"
+    mkdir -p "$cache_dir"
+    work_dir=$(mktemp -d "$cache_dir/.download.XXXXXX")
+    trap 'rm -rf -- "$work_dir"' EXIT
+
+    if headers=$(download_headers "$url" 2>&1); then
+        checksum=$(printf '%s\n' "$headers" | tr -d '\r' | awk '
+            /^[[:space:]]*HTTP\// {value=""}
+            tolower($1) == "x-checksum-sha256:" {value=tolower($2)}
+            END {print value}')
+        if ! [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]; then
+            checksum=""
+            log_info "下载源未提供有效的 SHA-256 校验值，执行完整下载。"
+        elif ! command -v sha256sum &>/dev/null; then
+            checksum=""
+            log_warn "本机缺少 sha256sum，执行完整下载。"
+        fi
+    else
+        log_warn "无法取得服务端校验信息，将完整下载。"
+        log_debug "$headers" false
+    fi
+    if [ -n "$checksum" ] && [ -f "$cache_file" ]; then
+        # 校验独立副本，避免另一次下载替换缓存时读到不同内容。
+        cp -- "$cache_file" "$work_dir/package"
+        actual=$(sha256sum "$work_dir/package")
+        if [ "${actual%% *}" = "$checksum" ]; then
+            log_info "服务端校验一致，使用缓存: $cache_file"
+            mv -- "$work_dir/package" "$file_name"
+            exit 0
+        fi
+        log_info "缓存与服务端不一致，重新下载。"
+    fi
+
     log_debug "从 $url 下载文件到 $file_name"
     if command -v wget &>/dev/null; then
-        wget --no-check-certificate -O "$file_name" "$url"
+        wget -O "$work_dir/package" --header='Cache-Control: no-cache' "$url"
     elif command -v curl &>/dev/null; then
-        curl -L -o "$file_name" "$url"
+        curl -fL -H 'Cache-Control: no-cache' -o "$work_dir/package" "$url"
     else
         log_error "未安装 wget 或 curl"
         exit 1
     fi
-}
+    if [ -n "$checksum" ]; then
+        actual=$(sha256sum "$work_dir/package")
+        if [ "${actual%% *}" != "$checksum" ]; then
+            log_error "下载文件的 SHA-256 与服务端不一致，已中止操作，请重新下载。"
+            exit 1
+        fi
+        cp -- "$work_dir/package" "$file_name"
+        mv -f -- "$work_dir/package" "$cache_file"
+    else
+        mv -- "$work_dir/package" "$file_name"
+    fi
+)
 
 # --------------- 输入读取 ---------------
 read_port() {
@@ -302,23 +377,23 @@ read_choice() {
     local prompt=$1 var_name=$2
     shift 2
     local options=("$@") n=$#
-    local i choice
+    local i selected_option
 
     for ((i=0; i<n; i++)); do
         printf "  %b%d.%b %s\n" "${BOLD}${GREEN}" "$((i+1))" "${RESET}" "${options[$i]}"
     done
     echo -n "${prompt} [1-${n}]: "
-    read -r choice
-    if ! [[ "$choice" =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt "$n" ]; then
-        log_error "选项 ${choice} 无效，请重新选择"
+    read -r selected_option
+    if ! [[ "$selected_option" =~ ^[0-9]+$ ]] || [ "$selected_option" -lt 1 ] || [ "$selected_option" -gt "$n" ]; then
+        log_error "选项 ${selected_option} 无效，请重新选择"
         read_choice "$prompt" "$var_name" "${options[@]}"
         return
     fi
-    printf -v "$var_name" '%s' "$choice"
+    printf -v "$var_name" '%s' "$selected_option"
 }
 
 read_install_version() {
-    # 5.0 起只发布统一安装包，内部继续使用 2 兼容原捐赠版产物与历史安装记录。
+    # 5.0 起只发布一个安装包，内部继续使用 2 兼容原捐赠版产物与历史安装记录。
     INPUT_INSTALL_VERSION="2"
 }
 
@@ -379,7 +454,7 @@ check_container_name_is_compose() {
 }
 
 check_container_name_is_running() {
-    docker ps --format '{{.Names}}' | grep -q "^$1$"
+    docker ps --format '{{.Names}}' | grep -Fxq -- "$1"
 }
 
 # 检测某个 docker 容器（包括 docker-compose 创建的）
@@ -430,15 +505,31 @@ reset_variable() {
     IS_SCRIPT_INSTALL=false
     INSTALL_VERSION="" INSTALL_TYPE="" ZFILE_RUNNING_STATUS=""
     INSTALL_FINISH_EXTRA_TIPS=""
+    LOCAL_SERVICE="" LOCAL_SERVICE_TYPE="" LOCAL_SERVICE_USER="" MENU_SERVICE_ACTIVE="" MENU_HAS_INDEPENDENT_PROCESS=false
 }
 
 get_install_type_and_version() {
+    local pids
     if [ -f "$INSTALL_INFO_FILE" ]; then
         INSTALL_VERSION=$(get_install_info "install_version")
         INSTALL_TYPE=$(get_install_info "install_type")
         if [ -n "$INSTALL_VERSION" ] && [ -n "$INSTALL_TYPE" ]; then
             IS_SCRIPT_INSTALL=true
             ZFILE_RUNNING_STATUS="未启动"
+            case "$INSTALL_TYPE" in
+                2|3)
+                    if check_container_name_is_running "$(installed_container_name)"; then
+                        ZFILE_RUNNING_STATUS="启动"
+                    fi
+                    ;;
+                1|4|5)
+                    pids=$(installed_local_pids)
+                    if [ -n "$pids" ]; then
+                        ZFILE_RUNNING_STATUS="启动"
+                    fi
+                    ;;
+            esac
+            return 0
         fi
     fi
     # 未检测到已安装实例是正常状态，不能因 set -e 退出脚本
@@ -449,7 +540,7 @@ get_install_type_and_version() {
 print_tips() {
     if [ -n "$INSTALL_TYPE" ] && [ -n "$INSTALL_VERSION" ] && [ "$IS_SCRIPT_INSTALL" = false ]; then
         local container_name
-        container_name=$(get_container_name "$INSTALL_VERSION")
+        container_name=$(installed_container_name)
         log_error "已运行版本不是通过脚本安装的 ZFile，请手动${BOLD}停止并卸载${RESET}${RED}后再使用脚本！${RESET}"
         if [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ]; then
             log_debug "tips: 可使用 docker rm -f $container_name 命令卸载 ZFile！"
@@ -459,11 +550,10 @@ print_tips() {
         fi
         return 0
     fi
-    echo -e "${DIM}tips: 如这里自动检测已安装版本或安装方式不对(如果不是通过脚本安装且停止的ZFile，检测不到)，不要继续操作，请反馈给作者！${RESET}"
 }
 
-show_header() {
-    local docker_info docker_compose_info status_color version_text type_text
+show_system_info() {
+    local docker_info docker_compose_info
 
     if command -v docker >/dev/null 2>&1; then
         docker_info=$(docker -v 2>/dev/null)
@@ -476,34 +566,41 @@ show_header() {
         *)                 docker_compose_info="${YELLOW}未安装${RESET}" ;;
     esac
 
-    print_divider "="
-    printf "%b\n" "${BOLD}${CYAN}                  ${SCRIPT_NAME}  v${VERSION}${RESET}"
-    print_divider "="
-    print_kv "Author"          "$AUTHOR"
-    print_kv "Website"         "$WEB_URL"
-    print_kv "GitHub"          "$GITHUB_URL"
+    print_kv_cn "作者" "$AUTHOR"
+    print_kv_cn "官网" "$WEB_URL"
+    print_kv_cn "文档" "$DOCS_URL"
+    print_kv_cn "Github" "$GITHUB_URL"
     print_divider
-    print_kv "Script Path"     "$SCRIPT_PATH"
-    print_kv "OS"              "$OPSY"
-    print_kv "Arch"            "$ARCH ($LBIT Bit)"
-    print_kv "Kernel"          "$KERN"
-    print_kv "User"            "$(whoami)"
-    print_kv "Docker"          "$docker_info"
-    print_kv "Docker Compose"  "$docker_compose_info"
+    print_kv_cn "脚本路径" "$SCRIPT_PATH"
+    print_kv_cn "操作系统" "$OPSY"
+    print_kv_cn "架构" "$ARCH ($LBIT Bit)"
+    print_kv_cn "内核" "$KERN"
+    print_kv_cn "当前用户" "$(whoami)"
+    print_kv_cn "Docker" "$docker_info"
+    print_kv_cn "Docker Compose" "$docker_compose_info"
     print_divider
+}
 
-    if [ -z "$INSTALL_VERSION" ]; then
-        version_text="${YELLOW}未安装${RESET}"
-    else
-        version_text="${GREEN}${INSTALL_VERSION_MAP[$INSTALL_VERSION]}${RESET}"
-    fi
+show_header() {
+    local status_color type_text install_path install_port details_result=0
+    printf '\n%b%s  v%s%b\n' "${BOLD}${CYAN}" "$SCRIPT_NAME" "$VERSION" "$RESET"
+    print_divider
+    show_system_info
+
     if [ -z "$INSTALL_TYPE" ]; then
         type_text="${YELLOW}未安装${RESET}"
     else
         type_text="${GREEN}${INSTALL_TYPE_MAP[$INSTALL_TYPE]}${RESET}"
     fi
-    print_kv_cn "当前安装版本" "$version_text"
+    if [ -n "$INSTALL_VERSION" ] && [ -n "${INSTALL_VERSION_MAP[$INSTALL_VERSION]}" ]; then
+        print_kv_cn "当前安装版本" "${INSTALL_VERSION_MAP[$INSTALL_VERSION]}"
+    fi
     print_kv_cn "当前安装方式" "$type_text"
+    install_path=$(get_install_info "install_path")
+    [ -n "$install_path" ] || install_path=$(get_install_info "compose_path")
+    install_port=$(get_install_info "install_port")
+    [ -z "$install_path" ] || print_kv_cn "安装目录" "$install_path"
+    [ -z "$install_port" ] || print_kv_cn "监听端口" "$install_port"
     if [ -n "$ZFILE_RUNNING_STATUS" ]; then
         if [ "$ZFILE_RUNNING_STATUS" = "启动" ]; then
             status_color=$GREEN
@@ -512,10 +609,22 @@ show_header() {
         fi
         print_kv_cn "当前运行状态" "${status_color}${ZFILE_RUNNING_STATUS}${RESET}"
     fi
+    if [ -n "$INSTALL_VERSION" ]; then
+        if ! show_runtime_details; then
+            log_warn "运行详情读取失败，请检查以上错误。"
+            details_result=1
+        fi
+    fi
 
-    echo
-    print_tips
+    if [ "$IS_SCRIPT_INSTALL" = false ] && [ -n "$INSTALL_TYPE" ]; then
+        echo
+        print_tips
+    fi
     print_divider
+    if [ -n "$AVAILABLE_SCRIPT_VERSION" ]; then
+        printf '%b发现脚本新版本 v%s，选择 8 更新脚本。%b\n' "$YELLOW" "$AVAILABLE_SCRIPT_VERSION" "$RESET"
+    fi
+    [ "${1:-false}" = false ] || return "$details_result"
 }
 
 # --------------- 安装 ---------------
@@ -554,7 +663,16 @@ install_zfile() {
     read_port "请输入 ZFile 端口号" 8080
     install_port="$INPUT_PORT"
 
-    download_file "$url" "$install_path/$file_name"
+    if [ -n "${ZFILE_INSTALL_ARCHIVE:-}" ]; then
+        if [ ! -f "$ZFILE_INSTALL_ARCHIVE" ]; then
+            log_error "本地安装包不存在: $ZFILE_INSTALL_ARCHIVE"
+            return 1
+        fi
+        log_info "使用本地安装包: $ZFILE_INSTALL_ARCHIVE"
+        cp -- "$ZFILE_INSTALL_ARCHIVE" "$install_path/$file_name"
+    else
+        download_file "$url" "$install_path/$file_name"
+    fi
     tar -zxf "$install_path/$file_name" -C "$install_path"
     rm -f "$install_path/$file_name"
     if [ ! -f "$install_path/application.properties" ] && [ -f "$install_path/application.properties.example" ]; then
@@ -563,8 +681,6 @@ install_zfile() {
     sed -i "s/8080/$install_port/g" "$install_path/application.properties"
     sed -i "s|\${user.home}/.zfile-v4|$install_db_path|g" "$install_path/application.properties"
     chmod +x "$install_path"/bin/*.sh
-    "$install_path/bin/start.sh"
-
     save_install_info \
         "install_type=$INPUT_INSTALL_TYPE" \
         "install_version=$INPUT_INSTALL_VERSION" \
@@ -572,6 +688,11 @@ install_zfile() {
         "install_db_path=$install_db_path" \
         "install_port=$install_port" \
         "install_download_url=$url"
+
+    if ! "$install_path/bin/start.sh"; then
+        log_error "程序已安装并保存安装信息，但启动检查失败。请运行 $SCRIPT_PATH status 和 $SCRIPT_PATH logs 检查，再运行 $SCRIPT_PATH start。"
+        exit 1
+    fi
 }
 
 install_docker_zfile() {
@@ -599,21 +720,20 @@ install_docker_zfile() {
     container_name=$(get_container_name "$INPUT_INSTALL_VERSION")
     install_image=$(get_image_name "$INPUT_INSTALL_VERSION" "$INPUT_DOCKER_IMAGE_MIRROR")
 
-    install_command="docker run -d --name=$container_name --restart=always -p $INPUT_PORT:8080 \\
-        -v $install_db_path/db/:/root/.zfile-v4/db/ \\
-        -v $install_db_path/logs/:/root/.zfile-v4/logs/ \\
-        -v /var/run/docker.sock:/var/run/docker.sock:ro"
+    local install_args=(docker run -d "--name=$container_name" --restart=always -p "$INPUT_PORT:8080"
+        -v "$install_db_path/db/:/root/.zfile-v4/db/"
+        -v "$install_db_path/logs/:/root/.zfile-v4/logs/"
+        -v /var/run/docker.sock:/var/run/docker.sock:ro)
     if [ -n "$install_data_path" ]; then
-        install_command="$install_command \\
-        -v $install_data_path/:/data/file/"
+        install_args+=(-v "$install_data_path/:/data/file/")
     fi
-    install_command="$install_command \\
-        $install_image"
+    install_args+=("$install_image")
+    printf -v install_command '%q ' "${install_args[@]}"
 
     log_debug "安装命令: $install_command"
     read_yn "是否确认安装 ZFile" "y"
     if [ "$INPUT_YN" = "y" ]; then
-        eval "$install_command"
+        "${install_args[@]}"
     else
         log_error "已取消安装"
         exit 1
@@ -627,6 +747,53 @@ install_docker_zfile() {
         "install_port=$INPUT_PORT" \
         "install_image=$install_image" \
         "install_command=$install_command"
+}
+
+run_compose() {
+    case "$DOCKER_COMPOSE_TYPE" in
+        "docker compose") docker compose "$@" ;;
+        "docker-compose") docker-compose "$@" ;;
+        *) log_error "未安装 Docker Compose" >&2; return 1 ;;
+    esac
+}
+
+record_existing_compose_install() {
+    local compose_path=$1 ids id details name image repository selected="" selected_image version port
+    ids=$(run_compose ps -q) || return 1
+    for id in $ids; do
+        details=$(docker inspect --format '{{.Name}}|{{.Config.Image}}' "$id") || return 1
+        IFS='|' read -r name image <<< "$details"
+        name=${name#/}
+        repository=${image%%@*}
+        repository=${repository##*/}
+        repository=${repository%%:*}
+        case "$name:$repository" in
+            zfile:*|zfile-pro:*|*:zfile|*:zfile-pro)
+                if [ -n "$selected" ]; then
+                    log_error "Compose 项目包含多个 ZFile 容器，无法确定管理对象；请将要管理的实例放在独立 Compose 项目中。"
+                    return 1
+                fi
+                selected=$name
+                selected_image=$image
+                version=2
+                [ "$repository" != zfile ] || version=1
+                ;;
+        esac
+    done
+    if [ -z "$selected" ]; then
+        log_error "Compose 已启动，但未找到 ZFile 容器，未保存安装记录。请检查容器名称或镜像名称是否为 zfile / zfile-pro。"
+        return 1
+    fi
+    port=$(docker inspect --format '{{range (index .NetworkSettings.Ports "8080/tcp")}}{{println .HostPort}}{{end}}' "$selected") || return 1
+    port=$(printf '%s\n' "$port" | awk 'NF {print; exit}')
+    save_install_info \
+        "install_type=3" \
+        "install_version=$version" \
+        "compose_path=$compose_path" \
+        "container_name=$selected" \
+        "install_port=$port" \
+        "install_image=$selected_image"
+    INPUT_PORT="${port:-Docker-Compose 文件中配置的}"
 }
 
 install_docker_compose_zfile() {
@@ -646,7 +813,8 @@ install_docker_compose_zfile() {
         if [ "$INPUT_YN" = "y" ]; then
             INPUT_PORT='Docker-Compose 文件中配置的'
             cd "$compose_path" || exit
-            eval "${DOCKER_COMPOSE_TYPE} up -d"
+            run_compose up -d
+            record_existing_compose_install "$compose_path"
             return
         fi
         read_yn "是否允许覆盖 $compose_path/docker-compose.yml 文件" "n"
@@ -694,7 +862,7 @@ services:
     if [ "$INPUT_YN" = "y" ]; then
         echo "$compose_content" > "$compose_path/docker-compose.yml"
         cd "$compose_path" || exit
-        eval "${DOCKER_COMPOSE_TYPE} up -d"
+        run_compose up -d
     else
         log_error "已取消安装"
         exit 1
@@ -724,7 +892,7 @@ start() {
 
     install_path=$(get_install_info "install_path")
     install_port=$(get_install_info "install_port")
-    container_name=$(get_container_name "$INSTALL_VERSION")
+    container_name=$(installed_container_name)
 
     case "$INSTALL_TYPE" in
         2|3) docker start "$container_name" ;;
@@ -733,7 +901,17 @@ start() {
                 log_error "安装路径未找到，请检查安装信息文件: $INSTALL_INFO_FILE"
                 return 0
             fi
-            "$install_path/bin/start.sh"
+            if [ "$INSTALL_TYPE" = "1" ]; then
+                resolve_local_service "$install_path"
+            else
+                LOCAL_SERVICE=""
+            fi
+            if [ -n "$LOCAL_SERVICE" ]; then
+                $(service_sudo) systemctl start "$LOCAL_SERVICE"
+                verify_local_program "$install_path" "$LOCAL_SERVICE"
+            else
+                "$install_path/bin/start.sh"
+            fi
             ;;
     esac
 
@@ -784,18 +962,46 @@ get_local_install_meta() {
     esac
 }
 
+installed_local_pids() {
+    local install_path meta pattern pid
+    install_path=$(get_install_info "install_path")
+    if [ "$IS_SCRIPT_INSTALL" = true ] && [ "$INSTALL_TYPE" = "1" ]; then
+        [ -z "$install_path" ] || local_install_pids "$install_path"
+        return 0
+    fi
+    meta=$(get_local_install_meta "$INSTALL_VERSION" "$INSTALL_TYPE")
+    pattern="${meta%%|*}"
+    [ -n "$pattern" ] || return 0
+    for pid in $(ps -ef | grep -F "$pattern" | grep -v grep | awk '{print $2}'); do
+        if [ "$IS_SCRIPT_INSTALL" = false ]; then
+            echo "$pid"
+        elif [ -n "$install_path" ] && { [ "$(readlink -f "/proc/$pid/cwd")" = "$(readlink -m "$install_path")" ] \
+            || tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fq -- "$install_path/"; }; then
+            echo "$pid"
+        fi
+    done
+}
+
 stop() {
-    local forceStop=${1:-false} pid container_name version_text meta pattern desc
+    local forceStop=${1:-false} pid container_name version_text meta desc
     if [ -z "$INSTALL_VERSION" ] || [ -z "$INSTALL_TYPE" ]; then
         log_error "未安装 ZFile，无法停止"
         return 0
+    fi
+    local install_path
+    install_path=$(get_install_info "install_path")
+    if [ "$INSTALL_TYPE" = "1" ] && [ -n "$install_path" ]; then
+        resolve_local_service "$install_path"
+        confirm_then "$forceStop" "是否确认停止 ZFile${LOCAL_SERVICE:+（系统服务 $LOCAL_SERVICE）}" \
+            stop_local_install "$install_path" "$LOCAL_SERVICE"
+        return
     fi
     if [ "$ZFILE_RUNNING_STATUS" != "启动" ]; then
         log_info "ZFile 未启动，无需停止"
         return 0
     fi
 
-    container_name=$(get_container_name "$INSTALL_VERSION")
+    container_name=$(installed_container_name)
     version_text="${INSTALL_VERSION_MAP[$INSTALL_VERSION]}"
 
     case "$INSTALL_TYPE" in
@@ -811,9 +1017,8 @@ stop() {
             ;;
         1|4|5)
             meta=$(get_local_install_meta "$INSTALL_VERSION" "$INSTALL_TYPE")
-            pattern="${meta%%|*}"
             desc="${meta##*|}"
-            pid="$(ps -ef | grep -F "$pattern" | grep -v grep | awk '{print $2}')"
+            pid=$(installed_local_pids)
             confirm_then "$forceStop" \
                 "是否确认停止${desc} ZFile，进程 id: ${pid}" \
                 kill_9_pid "$pid"
@@ -858,7 +1063,7 @@ uninstall() {
         return 0
     fi
 
-    container_name=$(get_container_name "$INSTALL_VERSION")
+    container_name=$(installed_container_name)
     version_text="${INSTALL_VERSION_MAP[$INSTALL_VERSION]}"
 
     case "$INSTALL_TYPE" in
@@ -877,11 +1082,12 @@ uninstall() {
             read_yn "是否确认卸载${desc} ZFile" "y"
             [ "$INPUT_YN" = "y" ] || return 0
 
-            if [ "$ZFILE_RUNNING_STATUS" = "启动" ]; then
+            install_path=$(get_install_info "install_path")
+            if [ "$IS_SCRIPT_INSTALL" = false ] && [ "$ZFILE_RUNNING_STATUS" = "启动" ]; then
                 install_path=$(detect_install_path_by_process "$INSTALL_VERSION" "$INSTALL_TYPE")
+            fi
+            if [ "$ZFILE_RUNNING_STATUS" = "启动" ]; then
                 stop true
-            else
-                install_path=$(get_install_info "install_path")
             fi
 
             if [ -z "$install_path" ]; then
@@ -898,16 +1104,244 @@ uninstall() {
     esac
 }
 
+# 返回当前安装目录的 Native 进程；已被覆盖的可执行文件也必须先停止。
+local_install_pids() {
+    local install_path=$1 binary exe target
+    binary=$(readlink -m "$install_path/zfile/$(get_container_name "$INSTALL_VERSION")")
+    for exe in /proc/[0-9]*/exe; do
+        target=$(readlink "$exe" 2>/dev/null) || continue
+        if [ "${target% (deleted)}" = "$binary" ]; then
+            target=${exe#/proc/}
+            echo "${target%/exe}"
+        fi
+    done
+}
+
+process_service() {
+    awk -F: '$1 == "0" || $2 == "name=systemd" {
+        n=split($3, parts, "/"); for (i=n; i>0; i--) if (parts[i] ~ /\.service$/) {print parts[i]; exit}
+    }' "/proc/$1/cgroup"
+}
+
+# 按安装目录确认服务归属，不能仅凭服务名停止其他实例。
+resolve_local_service() {
+    local install_path=$1 pid unit unit_id unit_type unit_user working_dir exec_start candidates candidate_path units properties key value binary
+    local service_units=()
+    LOCAL_SERVICE="" LOCAL_SERVICE_TYPE="" LOCAL_SERVICE_USER=""
+    install_path=$(readlink -f "$install_path") || return 1
+    command -v systemctl &>/dev/null || return 0
+    [ -d /run/systemd/system ] || return 0
+    units=$(systemctl list-unit-files --type=service --no-legend --no-pager) || return 1
+    candidates=$(printf '%s\n' "$units" | awk 'NF {print $1}')
+    for pid in $(local_install_pids "$install_path"); do
+        unit=$(process_service "$pid") || return 1
+        [ -z "$unit" ] || candidates+=$'\n'"$unit"
+    done
+    while IFS= read -r unit; do
+        case "$unit" in ""|*@.service) continue ;; esac
+        service_units+=("$unit")
+    done < <(printf '%s\n' "$candidates" | sort -u)
+    [ "${#service_units[@]}" -gt 0 ] || return 0
+    properties=$(systemctl show "${service_units[@]}" -p Id -p Type -p User -p WorkingDirectory -p ExecStart) || return 1
+    binary="$install_path/zfile/$(get_container_name "$INSTALL_VERSION")"
+    unit_id="" unit_type="" unit_user="" working_dir="" exec_start=""
+    while IFS='=' read -r key value; do
+        case "$key" in
+            Id) unit_id="$value" ;;
+            Type) unit_type="$value" ;;
+            User) unit_user="$value" ;;
+            WorkingDirectory) working_dir="$value" ;;
+            ExecStart) exec_start="$value" ;;
+        esac
+        [ -z "$key" ] || continue
+        candidate_path=""
+        if [ -n "$working_dir" ]; then
+            candidate_path=$(readlink -m "$working_dir") || return 1
+        fi
+        if [ "$candidate_path" = "$install_path" ] \
+           || [[ "$exec_start" == *"path=$install_path/bin/start.sh ;"* ]] \
+           || [[ "$exec_start" == *"path=$binary ;"* ]]; then
+            if [ -z "$unit_id" ]; then
+                log_error "安装目录 $install_path 对应服务缺少 Id，请检查 systemctl show 输出。" >&2
+                return 1
+            fi
+            if [ -n "$LOCAL_SERVICE" ] && [ "$LOCAL_SERVICE" != "$unit_id" ]; then
+                log_error "安装目录 $install_path 同时对应多个服务：$LOCAL_SERVICE、$unit_id，请先确认服务配置。" >&2
+                return 1
+            fi
+            LOCAL_SERVICE="$unit_id"
+            LOCAL_SERVICE_TYPE="$unit_type"
+            LOCAL_SERVICE_USER="$unit_user"
+        fi
+        unit_id="" unit_type="" unit_user="" working_dir="" exec_start=""
+    done <<< "$properties"$'\n'
+}
+
+stop_local_install() {
+    local install_path=$1 service=$2 pid pids deadline
+    if [ -n "$service" ]; then
+        log_info "正在停止系统服务 $service..."
+        $(service_sudo) systemctl stop "$service" || return 1
+    fi
+    pids=$(local_install_pids "$install_path") || return 1
+    for pid in $pids; do
+        log_info "正在停止 ZFile，进程 id: $pid"
+        kill -TERM "$pid" || return 1
+    done
+    deadline=$((SECONDS + 35))
+    while true; do
+        pids=$(local_install_pids "$install_path") || return 1
+        [ -n "$pids" ] || break
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            log_error "ZFile 进程未停止（PID: $pids），已中止操作。"
+            return 1
+        fi
+        sleep 0.2
+    done
+    ZFILE_RUNNING_STATUS="未启动"
+}
+
+verify_local_program() {
+    local install_path=$1 service=$2 pid pids binary deadline port
+    binary="$install_path/zfile/$(get_container_name "$INSTALL_VERSION")"
+    port=$(get_install_info "install_port")
+    deadline=$((SECONDS + 30))
+    while true; do
+        pids=$(local_install_pids "$install_path") || return 1
+        for pid in $pids; do
+            # 同一路径可能仍运行被替换前的 inode；比较实际文件，不能只比较路径文本。
+            if [ ! "/proc/$pid/exe" -ef "$binary" ]; then
+                log_error "PID $pid 仍在运行替换前的程序，更新未完成。"
+                return 1
+            fi
+        done
+        if [ -n "$pids" ] && { [ -z "$port" ] || check_port_in_use "$port"; }; then
+            if [ -z "$service" ] || systemctl is-active --quiet "$service"; then
+                log_info "已确认运行进程使用当前程序文件（PID: $pids）"
+                return 0
+            fi
+        fi
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            log_error "未检测到程序就绪，请检查启动日志和监听端口。"
+            return 1
+        fi
+        sleep 0.2
+    done
+}
+
+update_local_install() (
+    set -e
+    local install_path=$1 url=$2 file_name=$3 work_dir backup_path="" service entry binary
+    install_path=$(readlink -f "$install_path")
+    work_dir=$(mktemp -d)
+    trap 'result=$?; rm -rf -- "$work_dir"; if [ "$result" -ne 0 ]; then
+        log_error "更新未完成。${backup_path:+程序备份目录: $backup_path} 请检查以上错误后再操作。"
+    fi; exit "$result"' EXIT
+
+    # 下载和解压失败时保持当前服务运行，停服后只执行本地文件切换。
+    download_file "$url" "$work_dir/$file_name"
+    mkdir "$work_dir/package"
+    tar -zxf "$work_dir/$file_name" -C "$work_dir/package"
+    binary="zfile/$(get_container_name "$INSTALL_VERSION")"
+    if [ ! -f "$work_dir/package/$binary" ] || [ ! -f "$work_dir/package/bin/start.sh" ]; then
+        log_error "更新包缺少主程序或启动脚本，未停止当前服务。"
+        exit 1
+    fi
+
+    resolve_local_service "$install_path"
+    service="$LOCAL_SERVICE"
+    if [ "$INSTALL_TYPE" = "1" ] || [ -n "$service" ]; then
+        stop_local_install "$install_path" "$service"
+    else
+        # 旧 Java 安装包使用原安装目录提供的停止入口。
+        "$install_path/bin/stop.sh"
+    fi
+
+    mkdir -p "$install_path/backup"
+    backup_path=$(mktemp -d "$install_path/backup/$(date +%Y-%m-%d_%H-%M-%S).XXXXXX")
+    shopt -s dotglob nullglob
+    for entry in "$install_path"/*; do
+        [ "$entry" = "$install_path/backup" ] && continue
+        cp -a -- "$entry" "$backup_path/"
+    done
+    cp -a -- "$work_dir/package/." "$install_path/"
+    cp -p -- "$backup_path/application.properties" "$install_path/application.properties"
+    chmod +x "$install_path"/bin/*.sh
+    if [ -n "$service" ]; then
+        log_info "正在启动系统服务 $service..."
+        $(service_sudo) systemctl start "$service"
+    else
+        "$install_path/bin/start.sh"
+    fi
+    verify_local_program "$install_path" "$service"
+    if [ "$INSTALL_TYPE" = "4" ] || [ "$INSTALL_TYPE" = "5" ]; then
+        sed -i 's/^install_type=.*/install_type=1/' "$INSTALL_INFO_FILE"
+    fi
+    log_info "更新完成，程序备份目录为 $backup_path"
+)
+
 # --------------- 更新 ---------------
+release_version() (
+    local tmp_file remote_version channel
+    tmp_file=$(mktemp) || exit 1
+    trap 'rm -f -- "$tmp_file"' EXIT
+    fetch_text "$PROGRAM_RELEASE_URL" "$tmp_file" 10 || exit 1
+    remote_version=$(sed -n 's/^latestVersion=//p' "$tmp_file" | tr -d '\r')
+    channel=$(sed -n 's/^releaseChannel=//p' "$tmp_file" | tr -d '\r')
+    if [ "$channel" != stable ] \
+        || ! [[ "$remote_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "正式版信息缺少有效的 stable 版本号：$PROGRAM_RELEASE_URL" >&2
+        exit 1
+    fi
+    printf '%s\n' "$remote_version"
+)
+
+check_program_update() {
+    local install_path=$1 latest current base pid pids binary
+    local binaries=()
+    PROGRAM_UPDATE_NEEDED=false
+    log_info "正在检测 ZFile 程序新版本..."
+    latest=$(release_version) || { log_error "读取正式版信息失败，已中止更新，现有程序保持运行。"; return 1; }
+    pids=$(local_install_pids "$install_path") || return 1
+    if [ -n "$pids" ]; then
+        for pid in $pids; do binaries+=("/proc/$pid/exe"); done
+    else
+        binaries+=("$install_path/zfile/$(get_container_name "$INSTALL_VERSION")")
+    fi
+    for binary in "${binaries[@]}"; do
+        current=$(timeout 5 "$binary" --version) || {
+            log_error "无法读取程序版本：$binary --version，已中止更新。"
+            return 1
+        }
+        if ! [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            log_error "程序返回了无效版本号：$current（$binary），已中止更新。"
+            return 1
+        fi
+        log_info "当前程序版本：$current，正式版本：$latest"
+        base=${current%%[-+]*}
+        if version_is_newer "$base" "$latest"; then
+            log_info "当前程序版本高于正式版本，跳过更新。"
+            PROGRAM_UPDATE_NEEDED=false
+            return 0
+        fi
+        if version_is_newer "$latest" "$base" || [[ "$current" == "$base-"* ]]; then
+            PROGRAM_UPDATE_NEEDED=true
+        fi
+    done
+    if [ "$PROGRAM_UPDATE_NEEDED" = false ]; then
+        log_info "当前程序已是最新版本，无需下载或重启。"
+    fi
+}
+
 update() {
-    local install_path url file_name pid backup_path container_name pattern
+    local install_path url file_name container_name update_confirmed=false
 
     if [ -z "$INSTALL_VERSION" ] || [ -z "$INSTALL_TYPE" ]; then
         log_error "未安装 ZFile，无法更新"
         return 0
     fi
 
-    container_name=$(get_container_name "$INSTALL_VERSION")
+    container_name=$(installed_container_name)
 
     # docker / compose 类型：使用 watchtower 更新
     if [ "$INSTALL_TYPE" = "2" ] || [ "$INSTALL_TYPE" = "3" ]; then
@@ -924,9 +1358,9 @@ update() {
         return 0
     fi
 
-    if [ ! -f "$INSTALL_INFO_FILE" ]; then
-        log_error "安装信息文件 $INSTALL_INFO_FILE 不存在，可能之前不是通过脚本安装的，无法更新，请使用卸载+安装的方式更新！"
-        return 0
+    if [ "$IS_SCRIPT_INSTALL" != true ] || [ -z "$(get_install_info "install_path")" ]; then
+        log_error "安装记录缺少安装目录，无法更新。请检查 $INSTALL_INFO_FILE；保留现有程序和数据，不要删除安装目录。"
+        return 1
     fi
 
     install_path=$(get_install_info "install_path")
@@ -942,49 +1376,109 @@ update() {
         return 0
     fi
 
-    if [ "$INSTALL_TYPE" = "1" ]; then
-        [ "$INSTALL_VERSION" = "1" ] && pattern='zfile/zfile --' || pattern='zfile/zfile-pro --'
-        pid="$(ps -ef | grep -F "$pattern" | grep -v grep | awk '{print $2}')"
+    if [ "$INSTALL_TYPE" = "1" ] && [ "$INSTALL_VERSION" = "2" ]; then
+        # version.sh 与 Native 版本查询入口同时引入，旧包的 --version 会启动主服务。
+        if [ -f "$install_path/bin/version.sh" ]; then
+            check_program_update "$install_path" || return 1
+            [ "$PROGRAM_UPDATE_NEEDED" = true ] || return 0
+        else
+            log_warn "当前安装包未提供版本查询入口，无法自动比较程序版本。"
+            read_yn "是否仍然下载正式版并更新 ZFile（下载完成后会停止旧程序并启动新版）" "n"
+            [ "$INPUT_YN" = "y" ] || { log_info "已取消更新"; return 0; }
+            update_confirmed=true
+        fi
+    else
+        log_info "旧版安装方式不支持程序版本查询，将按原流程更新。"
     fi
 
     log_debug "更新会从 $url 下载更新包到 $install_path 目录，其他配置将沿用之前版本"
-    read_yn "检测到当前安装的 ZFile 版本为${INSTALL_VERSION_MAP[$INSTALL_VERSION]}，将停止当前运行的 ZFile 并更新到最新版本，是否继续" "y"
-    if [ "$INPUT_YN" = "n" ]; then
-        log_info "已取消更新"
-        return 0
+    if [ "$update_confirmed" = false ]; then
+        read_yn "将更新${INSTALL_VERSION_MAP[$INSTALL_VERSION]} ZFile，下载完成后停止旧程序并启动新版本，是否继续" "y"
+        if [ "$INPUT_YN" = "n" ]; then
+            log_info "已取消更新"
+            return 0
+        fi
     fi
 
-    if [ -n "$pid" ]; then
-        log_info "正在停止直接安装的 ZFile，进程 id: ${pid}"
-        kill_9_pid "$pid"
-    else
-        log_info "当前不是启动状态，无需先停止服务。"
-    fi
-
-    backup_path="$install_path/backup/$(date +%Y-%m-%d_%H-%M-%S)"
-    mkdir -p "$backup_path"
-    find "$install_path" -maxdepth 1 -mindepth 1 -not -name "backup" -exec cp -r {} "$backup_path" \;
-
-    download_file "$url" "$install_path/$file_name"
-    tar -zxf "$install_path/$file_name" -C "$install_path"
-    rm -f "$install_path/$file_name"
-    chmod +x "$install_path"/bin/*.sh
-    cp "$backup_path/application.properties" "$install_path/application.properties"
-    "$install_path/bin/start.sh"
-
-    log_info "更新完成，安装前程序备份目录为 $backup_path"
+    update_local_install "$install_path" "$url" "$file_name"
 }
 
 # --------------- self update ---------------
+fetch_text() {
+    local url=$1 target=$2 timeout=$3
+    if command -v curl &>/dev/null; then
+        curl -fsSL --connect-timeout 2 --max-time "$timeout" "$url" -o "$target"
+    elif command -v wget &>/dev/null; then
+        wget -q --timeout="$timeout" --tries=1 -O "$target" "$url"
+    else
+        echo "未安装 curl 或 wget" >&2
+        return 1
+    fi
+}
+
+script_version() {
+    sed -nE 's/^VERSION="([0-9]+\.[0-9]+\.[0-9]+)"\r?$/\1/p' "$1" | head -1
+}
+
+version_is_newer() {
+    [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
+}
+
+check_script_update() (
+    local tmp_file remote_version="" checked_at now cache="$HOME_DIR/.zfile-script/script-update-check"
+    now=$(date +%s)
+    if [ -f "$cache" ]; then
+        IFS=' ' read -r checked_at remote_version < "$cache" || true
+        if [[ "$checked_at" =~ ^[0-9]{1,12}$ ]] && [ "$now" -ge "$checked_at" ] \
+            && [ "$((now - checked_at))" -lt 600 ]; then
+            if [[ "$remote_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && version_is_newer "$remote_version" "$VERSION"; then
+                printf '%s\n' "$remote_version"
+            fi
+            exit 0
+        fi
+    fi
+    tmp_file=$(mktemp "$cache.XXXXXX" 2>>"$LOG_FILE") || exit 0
+    trap 'rm -f -- "$tmp_file"' EXIT
+    remote_version=""
+    if fetch_text "$SCRIPT_UPDATE_URL" "$tmp_file" 3 2>>"$LOG_FILE"; then
+        remote_version=$(script_version "$tmp_file")
+        [ -n "$remote_version" ] || log_debug "脚本更新响应缺少有效版本号。" false
+    else
+        log_debug "启动时检查脚本更新失败，可通过 self_update 手动重试。" false
+    fi
+    # 失败也记录本次尝试时间，避免网络异常时每次进入菜单都等待超时。
+    printf '%s %s\n' "$now" "$remote_version" > "$tmp_file"
+    mv -f "$tmp_file" "$cache" || exit 0
+    if [ -n "$remote_version" ] && version_is_newer "$remote_version" "$VERSION"; then
+        printf '%s\n' "$remote_version"
+    fi
+    exit 0
+)
+
 self_update() {
-    local script_url="https://docs.zfile.vip/install.sh" tmp_file
+    local tmp_file remote_version
     tmp_file=$(mktemp /tmp/script.XXXXXX)
     log_info "检查更新..."
-    if curl -fsSL "$script_url" -o "$tmp_file"; then
+    if fetch_text "$SCRIPT_UPDATE_URL" "$tmp_file" 30; then
+        remote_version=$(script_version "$tmp_file")
+        if [ -z "$remote_version" ] || ! bash -n "$tmp_file"; then
+            log_error "下载内容不是有效的安装脚本，保留当前脚本。"
+            rm -f "$tmp_file"
+            return 1
+        fi
+        if version_is_newer "$VERSION" "$remote_version"; then
+            log_info "当前脚本 v$VERSION 高于已发布版本 v$remote_version。"
+            rm -f "$tmp_file"
+            return 0
+        fi
         if ! cmp -s "$SCRIPT_PATH" "$tmp_file"; then
             log_debug "发现新版本，更新中..."
             mv "$tmp_file" "$SCRIPT_PATH"
             chmod +x "$SCRIPT_PATH"
+            if [ "${1:-}" = --from-menu ]; then
+                log_info "脚本已更新至 v$remote_version。"
+                return 10
+            fi
             log_info "更新完成，按回车键重启脚本..."
             read -r
             exec "$SCRIPT_PATH"
@@ -994,7 +1488,7 @@ self_update() {
             rm -f "$tmp_file"
         fi
     else
-        log_error "无法从 $script_url 下载新版本，请检查网络连接。"
+        log_error "无法从 $SCRIPT_UPDATE_URL 下载新版本，请检查网络连接。"
         rm -f "$tmp_file"
         return 1
     fi
@@ -1002,31 +1496,23 @@ self_update() {
 
 # --------------- status ---------------
 cmd_status() {
-    show_header
+    show_header true
+}
 
-    if [ -z "$INSTALL_VERSION" ]; then
-        log_warn "ZFile 未安装，无运行时详情可显示"
-        return 0
-    fi
-
-    print_section "运行时详情"
-
-    local container_name install_path install_port db_path data_path
-    container_name=$(get_container_name "$INSTALL_VERSION")
+show_runtime_details() {
+    local container_name install_path db_path data_path
+    container_name=$(installed_container_name)
     install_path=$(get_install_info "install_path")
-    install_port=$(get_install_info "install_port")
     db_path=$(get_install_info "install_db_path")
     data_path=$(get_install_info "install_data_path")
-
-    [ -n "$install_port" ] && print_kv_cn "监听端口" "$install_port"
 
     case "$INSTALL_TYPE" in
         2|3)
             local cid image started status
-            cid=$(docker ps -a --filter "name=^${container_name}$" --format '{{.ID}}' 2>/dev/null | head -1)
-            image=$(docker inspect --format '{{.Config.Image}}' "$container_name" 2>/dev/null)
-            started=$(docker inspect --format '{{.State.StartedAt}}' "$container_name" 2>/dev/null)
-            status=$(docker inspect --format '{{.State.Status}}' "$container_name" 2>/dev/null)
+            cid=$(docker inspect --format '{{.Id}}' "$container_name") || return 1
+            image=$(docker inspect --format '{{.Config.Image}}' "$container_name") || return 1
+            started=$(docker inspect --format '{{.State.StartedAt}}' "$container_name") || return 1
+            status=$(docker inspect --format '{{.State.Status}}' "$container_name") || return 1
             print_kv_cn "容器名称" "$container_name"
             [ -n "$cid" ]     && print_kv_cn "容器 ID" "$cid"
             [ -n "$image" ]   && print_kv_cn "镜像" "$image"
@@ -1034,11 +1520,8 @@ cmd_status() {
             [ -n "$started" ] && print_kv_cn "启动时间" "$started"
             ;;
         1|4|5)
-            [ -n "$install_path" ] && print_kv_cn "安装目录" "$install_path"
-            local meta pattern pid
-            meta=$(get_local_install_meta "$INSTALL_VERSION" "$INSTALL_TYPE")
-            pattern="${meta%%|*}"
-            pid=$(ps -ef | grep -F "$pattern" | grep -v grep | awk '{print $2}' | head -1)
+            local pid
+            pid=$(installed_local_pids) || return 1
             [ -n "$pid" ] && print_kv_cn "进程 ID" "$pid"
             ;;
     esac
@@ -1046,32 +1529,72 @@ cmd_status() {
     [ -n "$db_path" ]   && print_kv_cn "数据目录" "$db_path"
     [ -n "$data_path" ] && print_kv_cn "挂载目录" "$data_path"
 
-    # systemd service 状态
-    if [ "$INSTALL_TYPE" = "1" ] && command -v systemctl &>/dev/null; then
-        local sn sf
-        sn=$(get_container_name "$INSTALL_VERSION")
-        sf="/etc/systemd/system/${sn}.service"
-        if [ -f "$sf" ]; then
+    if [ "$INSTALL_TYPE" = "1" ] && [ -n "$install_path" ]; then
+        resolve_local_service "$install_path" || return 1
+        if [ -n "$LOCAL_SERVICE" ]; then
             local active enabled
-            active=$(systemctl is-active "$sn" 2>/dev/null)
-            enabled=$(systemctl is-enabled "$sn" 2>/dev/null)
-            print_kv_cn "systemd 服务" "$sn (active=$active, enabled=$enabled)"
+            active=$(systemctl is-active "$LOCAL_SERVICE") || { [ "$?" -eq 3 ] || return 1; }
+            enabled=$(systemctl is-enabled "$LOCAL_SERVICE") || { [ "$?" -eq 1 ] || return 1; }
+            MENU_SERVICE_ACTIVE=$active
+            print_kv_cn "systemd 服务" "$LOCAL_SERVICE (active=$active, enabled=$enabled)"
+            local process_id managed=true
+            for process_id in $pid; do
+                [ "$(process_service "$process_id")" = "$LOCAL_SERVICE" ] || managed=false
+            done
+            if [ -n "$pid" ] && [ "$managed" = false ]; then
+                MENU_HAS_INDEPENDENT_PROCESS=true
+                print_kv_cn "运行归属" "存在独立运行的进程，未由 $LOCAL_SERVICE 管理"
+            fi
         fi
     fi
 
-    print_divider
+    return 0
 }
 
 # --------------- logs ---------------
 # 返回直接安装方式的日志目录
 get_local_log_dir() {
-    local db_path
+    local db_path install_path config value log_path="" home="$HOME_DIR" pid arg
+    install_path=$(get_install_info "install_path")
     db_path=$(get_install_info "install_db_path")
     [ -z "$db_path" ] && db_path="$HOME_DIR/.zfile-v4"
-    echo "$db_path/logs"
+    if [ -n "$install_path" ]; then
+        for config in "$install_path/application.properties" "$install_path/.zfile-service.properties"; do
+            [ -f "$config" ] || continue
+            value=$(awk '
+                /^[[:space:]]*zfile\.log\.path[[:space:]]*=/ {
+                    sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); value=$0
+                }
+                END {print value}' "$config") || return 1
+            [ -z "$value" ] || log_path=$value
+        done
+        for pid in $(installed_local_pids); do
+            while IFS= read -r -d '' arg; do
+                case "$arg" in --zfile.log.path=*|-Dzfile.log.path=*) log_path=${arg#*=} ;; esac
+            done < "/proc/$pid/cmdline"
+        done
+    fi
+    if [ -z "$log_path" ]; then
+        printf '%s/logs\n' "$db_path"
+        return
+    fi
+    if [ -n "$LOCAL_SERVICE" ]; then
+        home=$(getent passwd "${LOCAL_SERVICE_USER:-root}" | cut -d: -f6)
+        if [ -z "$home" ]; then
+            log_error "无法确定服务运行用户 ${LOCAL_SERVICE_USER:-root} 的主目录。" >&2
+            return 1
+        fi
+    fi
+    log_path=${log_path//'${user.home}'/$home}
+    if [[ "$log_path" == *'${'* ]]; then
+        log_error "无法解析日志目录中的配置变量: $log_path" >&2
+        return 1
+    fi
+    [[ "$log_path" = /* ]] || log_path="$install_path/$log_path"
+    printf '%s\n' "$log_path"
 }
 
-cmd_logs() {
+cmd_logs() (
     local follow=false lines=100
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -1094,11 +1617,24 @@ cmd_logs() {
         return 1
     fi
 
-    local container_name log_dir log_file
-    container_name=$(get_container_name "$INSTALL_VERSION")
+    local container_name log_dir log_file install_path footer=""
+    trap '[ -z "$footer" ] || printf "\n%s\n" "$footer"' EXIT
+    container_name=$(installed_container_name)
+    install_path=$(get_install_info "install_path")
+    if [ "$INSTALL_TYPE" = "1" ] && [ -n "$install_path" ]; then
+        resolve_local_service "$install_path"
+        if [ -n "$LOCAL_SERVICE" ] && [ "$LOCAL_SERVICE_TYPE" != forking ]; then
+            local journal_args=(--unit "$LOCAL_SERVICE" --lines "$lines" --no-pager)
+            [ "$follow" = false ] || journal_args+=(--follow)
+            footer="日志来源: systemd journal（$LOCAL_SERVICE）"
+            journalctl "${journal_args[@]}"
+            return
+        fi
+    fi
 
     case "$INSTALL_TYPE" in
         2|3)
+            footer="日志来源: Docker 容器 $container_name"
             if [ "$follow" = true ]; then
                 docker logs -f --tail "$lines" "$container_name"
             else
@@ -1107,12 +1643,12 @@ cmd_logs() {
             ;;
         1|4|5)
             log_dir=$(get_local_log_dir)
-            log_file=$(ls -t "$log_dir"/*.log 2>/dev/null | head -1)
-            if [ -z "$log_file" ]; then
-                log_error "未找到日志文件，预期路径: $log_dir/*.log"
+            log_file="$log_dir/zfile.log"
+            if [ ! -f "$log_file" ]; then
+                log_error "未找到日志文件，预期路径: $log_file"
                 return 1
             fi
-            log_info "日志文件: $log_file"
+            footer="日志文件: $log_file"
             if [ "$follow" = true ]; then
                 tail -n "$lines" -f "$log_file"
             else
@@ -1120,7 +1656,7 @@ cmd_logs() {
             fi
             ;;
     esac
-}
+)
 
 # --------------- reset-admin ---------------
 cmd_reset_admin() {
@@ -1134,7 +1670,7 @@ cmd_reset_admin() {
     fi
 
     local container_name install_path binary wrapper
-    container_name=$(get_container_name "$INSTALL_VERSION")
+    container_name=$(installed_container_name)
     install_path=$(get_install_info "install_path")
 
     case "$INSTALL_TYPE" in
@@ -1220,7 +1756,7 @@ cmd_doctor() {
         doctor_summary
         return $?
     fi
-    doctor_check OK "ZFile 已安装：${INSTALL_VERSION_MAP[$INSTALL_VERSION]} / ${INSTALL_TYPE_MAP[$INSTALL_TYPE]}"
+    doctor_check OK "ZFile 已安装：${INSTALL_VERSION_MAP[$INSTALL_VERSION]:+${INSTALL_VERSION_MAP[$INSTALL_VERSION]} / }${INSTALL_TYPE_MAP[$INSTALL_TYPE]}"
 
     if [ "$ZFILE_RUNNING_STATUS" = "启动" ]; then
         doctor_check OK "ZFile 服务运行中"
@@ -1232,7 +1768,7 @@ cmd_doctor() {
         if command -v docker &>/dev/null; then
             doctor_check OK "Docker 可用 ($(docker -v 2>/dev/null | awk '{print $3}' | tr -d ,))"
             local cn restart_count
-            cn=$(get_container_name "$INSTALL_VERSION")
+            cn=$(installed_container_name)
             restart_count=$(docker inspect --format '{{.RestartCount}}' "$cn" 2>/dev/null)
             if [ "${restart_count:-0}" -gt 5 ]; then
                 doctor_check WARN "容器 $cn 重启次数过多 ($restart_count 次)" "运行 $0 logs 查看异常"
@@ -1320,8 +1856,18 @@ service_check_supported() {
     return 0
 }
 
-service_name()      { get_container_name "$INSTALL_VERSION"; }
-service_file_path() { echo "/etc/systemd/system/$(service_name).service"; }
+service_name() {
+    local install_path
+    install_path=$(get_install_info "install_path")
+    if [ -n "$install_path" ]; then
+        resolve_local_service "$install_path" || return 1
+        if [ -n "$LOCAL_SERVICE" ]; then
+            echo "${LOCAL_SERVICE%.service}"
+            return 0
+        fi
+    fi
+    get_container_name "$INSTALL_VERSION"
+}
 service_sudo()      { [ "$EUID" -eq 0 ] && echo "" || echo "sudo"; }
 
 service_install() {
@@ -1334,8 +1880,13 @@ service_install() {
         return 1
     fi
 
-    sn=$(service_name)
-    sf=$(service_file_path)
+    resolve_local_service "$install_path"
+    if [ -n "$LOCAL_SERVICE" ]; then
+        log_info "当前安装目录已由 $LOCAL_SERVICE 管理，可使用 service start/stop/restart/status。"
+        return 0
+    fi
+    sn=$(get_container_name "$INSTALL_VERSION")
+    sf="/etc/systemd/system/$sn.service"
     sudo_cmd=$(service_sudo)
     current_user=$(whoami)
 
@@ -1363,6 +1914,7 @@ User=$current_user
 WorkingDirectory=$install_path
 ExecStart=$install_path/bin/start.sh
 ExecStop=$install_path/bin/stop.sh
+SuccessExitStatus=143
 Restart=on-failure
 RestartSec=10
 LimitNOFILE=65536
@@ -1389,7 +1941,7 @@ service_uninstall() {
     service_check_supported || return 1
     local sn sf sudo_cmd
     sn=$(service_name)
-    sf=$(service_file_path)
+    sf="/etc/systemd/system/$sn.service"
     sudo_cmd=$(service_sudo)
 
     if [ ! -f "$sf" ]; then
@@ -1408,12 +1960,16 @@ service_uninstall() {
 
 service_status() {
     service_check_supported || return 1
-    systemctl status "$(service_name)" --no-pager
+    local sn
+    sn=$(service_name) || return 1
+    systemctl status "$sn" --no-pager
 }
 
 service_action() {
     service_check_supported || return 1
-    $(service_sudo) systemctl "$1" "$(service_name)"
+    local sn
+    sn=$(service_name) || return 1
+    $(service_sudo) systemctl "$1" "$sn"
 }
 
 cmd_service() {
@@ -1470,6 +2026,8 @@ ${BOLD}非交互安装环境变量:${RESET}
   ZFILE_COMPOSE_PATH=/path    docker-compose 目录（INSTALL_TYPE=3）
   ZFILE_DOCKER_MIRROR=1|2|3   1=DockerHub, 2=华为香港, 3=华为北京
   ZFILE_AUTO_YES=y|n          所有 y/n 询问的默认值
+  ZFILE_INSTALL_ARCHIVE=/path/file.tar.gz
+                             首次直接安装使用指定本地包；update 在线核对服务端后下载或复用缓存
 
 ${BOLD}示例:${RESET}
   $0 status
@@ -1484,72 +2042,181 @@ EOF
 }
 
 # --------------- 交互菜单 ---------------
-show_menu() {
-    print_section "操作菜单"
-    printf "  %b1.%b 安装 install     %b2.%b 启动 start       %b3.%b 停止 stop\n" \
-        "${BOLD}${GREEN}" "${RESET}" "${BOLD}${GREEN}" "${RESET}" "${BOLD}${GREEN}" "${RESET}"
-    printf "  %b4.%b 重启 restart     %b5.%b 更新 update      %b6.%b 卸载 uninstall\n" \
-        "${BOLD}${GREEN}" "${RESET}" "${BOLD}${GREEN}" "${RESET}" "${BOLD}${GREEN}" "${RESET}"
-    printf "  %b7.%b 状态 status      %b8.%b 日志 logs        %bd.%b 诊断 doctor\n" \
-        "${BOLD}${BLUE}" "${RESET}" "${BOLD}${BLUE}" "${RESET}" "${BOLD}${BLUE}" "${RESET}"
-    printf "  %br.%b 重置管理员 reset-admin  %bs.%b 服务 service\n" \
-        "${BOLD}${BLUE}" "${RESET}" "${BOLD}${BLUE}" "${RESET}"
-    printf "  %b9.%b 更新脚本 self_update\n" \
-        "${BOLD}${YELLOW}" "${RESET}"
-    printf "  %bh.%b 帮助 help                            %b0.%b 退出 exit\n" \
-        "${BOLD}${CYAN}" "${RESET}" "${BOLD}${RED}" "${RESET}"
+menu_disabled_reason() {
+    local action=$1 install_path
+    case "$action" in
+        install)
+            [ -z "$INSTALL_TYPE" ] || echo "已安装"
+            return 0 ;;
+        self_update|help|exit) return 0 ;;
+    esac
+    if [ -z "$INSTALL_TYPE" ] || [ -z "$INSTALL_VERSION" ]; then
+        echo "需先安装"
+        return 0
+    fi
+    case "$action" in
+        start)
+            if [ "$ZFILE_RUNNING_STATUS" = 启动 ]; then echo "已启动"; return 0; fi ;;
+        stop)
+            if [ "$ZFILE_RUNNING_STATUS" != 启动 ] && [[ "$MENU_SERVICE_ACTIVE" != active && "$MENU_SERVICE_ACTIVE" != activating ]]; then
+                echo "未启动"; return 0
+            fi ;;
+        reset-admin)
+            if [[ "$INSTALL_TYPE" = 4 || "$INSTALL_TYPE" = 5 ]]; then echo "旧版程序不支持"
+            elif [ "$ZFILE_RUNNING_STATUS" != 启动 ]; then echo "需先启动"; fi
+            return 0 ;;
+        service)
+            if [[ "$INSTALL_TYPE" != 1 && "$INSTALL_TYPE" != 4 && "$INSTALL_TYPE" != 5 ]]; then echo "仅直接安装可用"
+            elif ! command -v systemctl &>/dev/null || [ ! -d /run/systemd/system ]; then echo "系统未使用 systemd"; fi
+            return 0 ;;
+        service-install)
+            [ -z "$LOCAL_SERVICE" ] || echo "已创建服务"
+            return 0 ;;
+        service-*)
+            if [ -z "$LOCAL_SERVICE" ]; then echo "需先创建服务"
+            elif [[ "$action" = service-start || "$action" = service-restart ]] && [ "${MENU_HAS_INDEPENDENT_PROCESS:-false}" = true ]; then echo "需先停止独立进程"
+            elif [ "$action" = service-start ] && [ "$MENU_SERVICE_ACTIVE" = active ]; then echo "服务已启动"
+            elif [ "$action" = service-stop ] && [[ "$MENU_SERVICE_ACTIVE" != active && "$MENU_SERVICE_ACTIVE" != activating ]]; then echo "服务未启动"; fi
+            return 0 ;;
+    esac
+    if [[ "$action" = start || "$action" = restart || "$action" = update ]]; then
+        if [[ "$INSTALL_TYPE" = 1 || "$INSTALL_TYPE" = 4 || "$INSTALL_TYPE" = 5 ]]; then
+            install_path=$(get_install_info install_path)
+            if [ -z "$install_path" ]; then echo "缺少安装目录记录"
+            elif [ ! -d "$install_path" ]; then echo "安装目录不存在"; fi
+        fi
+    fi
+    return 0
 }
 
-# 在交互菜单中调用 service 时让用户继续选子操作
+menu_item() {
+    local key=$1 color=$2 action=$3 label=$4 reason
+    reason=$(menu_disabled_reason "$action")
+    if [ -n "$reason" ]; then
+        printf '  %b%s. %s（%s）%b\n' "${DIM}${GRAY}" "$key" "$label" "$reason" "$RESET"
+    else
+        printf '  %b%s.%b %s\n' "${BOLD}${color}" "$key" "$RESET" "$label"
+    fi
+}
+
+show_menu() {
+    print_section "操作菜单"
+    menu_item 1 "$GREEN" install "安装 install"
+    menu_item 2 "$GREEN" start "启动 start"
+    menu_item 3 "$GREEN" stop "停止 stop"
+    menu_item 4 "$GREEN" restart "重启 restart"
+    menu_item 5 "$GREEN" update "更新 update"
+    menu_item 6 "$GREEN" uninstall "卸载 uninstall"
+    menu_item 7 "$BLUE" logs "日志 logs"
+    menu_item 8 "$YELLOW" self_update "更新脚本 self_update"
+    menu_item r "$BLUE" reset-admin "重置管理员 reset-admin"
+    menu_item s "$BLUE" service "服务 service"
+    menu_item h "$CYAN" help "帮助 help"
+    menu_item 0 "$RED" exit "退出 exit"
+}
+
 interactive_service() {
-    local choice
-    read_choice "请选择 service 操作" choice "install" "uninstall" "status" "start" "stop" "restart"
+    local choice action reason install_path
+    install_path=$(get_install_info install_path)
+    resolve_local_service "$install_path" || return 1
+    MENU_SERVICE_ACTIVE=""
+    if [ -n "$LOCAL_SERVICE" ]; then
+        MENU_SERVICE_ACTIVE=$(systemctl is-active "$LOCAL_SERVICE") || { [ "$?" -eq 3 ] || return 1; }
+    fi
+    menu_item 1 "$GREEN" service-install "创建服务 install"
+    menu_item 2 "$GREEN" service-uninstall "卸载服务 uninstall"
+    menu_item 3 "$GREEN" service-status "服务状态 status"
+    menu_item 4 "$GREEN" service-start "启动服务 start"
+    menu_item 5 "$GREEN" service-stop "停止服务 stop"
+    menu_item 6 "$GREEN" service-restart "重启服务 restart"
+    printf '请选择 service 操作 [1-6]: '
+    read -r choice || return 1
     case "$choice" in
-        1) cmd_service install ;;
-        2) cmd_service uninstall ;;
-        3) cmd_service status ;;
-        4) cmd_service start ;;
-        5) cmd_service stop ;;
-        6) cmd_service restart ;;
+        1) action=install ;;
+        2) action=uninstall ;;
+        3) action=status ;;
+        4) action=start ;;
+        5) action=stop ;;
+        6) action=restart ;;
+        *) log_error "无效的选项"; return 1 ;;
+    esac
+    reason=$(menu_disabled_reason "service-$action")
+    if [ -n "$reason" ]; then log_warn "$reason"; return 0; fi
+    cmd_service "$action"
+}
+
+menu_command() {
+    case "$1" in
+        1|install) echo install ;;
+        2|start) echo start ;;
+        3|stop) echo stop ;;
+        4|restart) echo restart ;;
+        5|update|upgrade) echo update ;;
+        6|uninstall|remove) echo uninstall ;;
+        7|logs) echo logs ;;
+        8|self_update) echo self_update ;;
+        r|R|reset-admin) echo reset-admin ;;
+        s|S|service) echo service ;;
+        h|H|help|-h|--help) echo help ;;
+        0|exit|quit) echo exit ;;
+        *) return 1 ;;
     esac
 }
 
 interactive_loop() {
-    local choice
+    local choice action reason result reload
     while true; do
+        AVAILABLE_SCRIPT_VERSION=$(check_script_update)
         reset_variable
         get_install_type_and_version
         show_header
         show_menu
 
+        printf '\n请输入一个选项或命令 [1-8|r|s|h|0]: '
+        read -r choice || return 0
         echo
-        echo -n "请输入一个选项或命令 [0-9|r|s|d|h]: "
-        read -r choice
-        echo
-
-        case "$choice" in
-            1|install)            install ;;
-            2|start)              start ;;
-            3|stop)               stop ;;
-            4|restart)            restart ;;
-            5|update|upgrade)     update ;;
-            6|uninstall|remove)   uninstall ;;
-            7|status)             cmd_status ;;
-            8|logs)               cmd_logs ;;
-            9|self_update)        self_update ;;
-            d|D|doctor|diagnose)  cmd_doctor ;;
-            r|R|reset-admin)      cmd_reset_admin ;;
-            s|S|service)          interactive_service ;;
-            h|H|help|-h|--help)   show_help ;;
-            0|exit|quit)
-                printf "%b\n" "${BOLD}${CYAN}感谢使用，再见！${RESET}"
-                exit 0
-                ;;
-            *) log_error "无效的选项" ;;
-        esac
-
+        action=""
+        if ! action=$(menu_command "$choice"); then
+            log_error "无效的选项"
+        elif [ "$action" = exit ]; then
+            printf "%b\n" "${BOLD}${CYAN}感谢使用，再见！${RESET}"
+            return 0
+        else
+            reason=$(menu_disabled_reason "$action")
+            if [ -n "$reason" ]; then
+                log_warn "$reason"
+            else
+                # 子操作独立保留 set -e，失败中止当前操作后返回菜单。
+                set +e
+                (
+                    set -e
+                    case "$action" in
+                        install) install ;;
+                        start) start ;;
+                        stop) stop ;;
+                        restart) restart ;;
+                        update) update ;;
+                        uninstall) uninstall ;;
+                        logs) cmd_logs ;;
+                        reset-admin) cmd_reset_admin ;;
+                        service) interactive_service ;;
+                        help) show_help ;;
+                        self_update) self_update --from-menu ;;
+                    esac
+                )
+                result=$?
+                set -e
+                reload=false
+                if [ "$action" = self_update ] && [ "$result" -eq 10 ]; then
+                    reload=true
+                elif [ "$result" -ne 0 ]; then
+                    log_error "操作结束，退出码: $result"
+                fi
+            fi
+        fi
         printf "\n%b" "${DIM}按回车回到脚本首页...${RESET}"
-        read -r
+        read -r || return 0
+        if [ "${reload:-false}" = true ]; then exec "$SCRIPT_PATH"; fi
     done
 }
 
