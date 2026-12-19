@@ -58,7 +58,7 @@ WEB_URL="https://www.zfile.vip"
 DOCS_URL="https://docs.zfile.vip"
 GITHUB_URL="https://github.com/zfile-dev/zfile"
 AUTHOR="Zhao Jun <873019219@qq.com>, QQ: 873019219"
-VERSION="1.1.2"
+VERSION="1.1.3"
 SCRIPT_UPDATE_URL="$DOCS_URL/install.sh"
 AVAILABLE_SCRIPT_VERSION=""
 PROGRAM_RELEASE_URL="https://c.jun6.net/ZFILE-PRO/latest-release.properties"
@@ -198,15 +198,11 @@ get_image_name() {
 get_download_file_name() {
     local release_arch="$ARCH"
     [ "$release_arch" = "arm64" ] && release_arch="arm"
-    [ "$1" = "1" ] && echo "zfile-release_linux_${release_arch}.tar.gz" \
-                   || echo "zfile-pro-release_linux_${release_arch}.tar.gz"
+    echo "zfile-pro-release_linux_${release_arch}.tar.gz"
 }
 
 get_download_url() {
-    local file_name
-    file_name=$(get_download_file_name "$1")
-    [ "$1" = "1" ] && echo "https://c.jun6.net/ZFILE/$file_name" \
-                   || echo "https://c.jun6.net/ZFILE-PRO/$file_name"
+    echo "https://c.jun6.net/ZFILE-PRO/$(get_download_file_name)"
 }
 
 check_port_in_use() {
@@ -509,7 +505,7 @@ reset_variable() {
 }
 
 get_install_type_and_version() {
-    local pids
+    local pids install_path
     if [ -f "$INSTALL_INFO_FILE" ]; then
         INSTALL_VERSION=$(get_install_info "install_version")
         INSTALL_TYPE=$(get_install_info "install_type")
@@ -524,6 +520,15 @@ get_install_type_and_version() {
                     ;;
                 1|4|5)
                     pids=$(installed_local_pids)
+                    # 早期脚本覆盖安装后会留下旧程序和旧记录，优先按仍在运行的旧进程判断。
+                    if [ -z "$pids" ] && [[ "$INSTALL_VERSION" = 1 || "$INSTALL_TYPE" != 1 ]]; then
+                        install_path=$(get_install_info install_path)
+                        if [ -n "$install_path" ] && [ -f "$install_path/zfile/zfile-pro" ] && [ -f "$install_path/bin/start.sh" ]; then
+                            INSTALL_VERSION=2
+                            INSTALL_TYPE=1
+                            pids=$(local_install_pids "$install_path")
+                        fi
+                    fi
                     if [ -n "$pids" ]; then
                         ZFILE_RUNNING_STATUS="启动"
                     fi
@@ -653,8 +658,8 @@ install_zfile() {
     local install_path install_db_path install_port path_name url file_name
 
     path_name=$(get_container_name "$INPUT_INSTALL_VERSION")
-    url=$(get_download_url "$INPUT_INSTALL_VERSION")
-    file_name=$(get_download_file_name "$INPUT_INSTALL_VERSION")
+    url=$(get_download_url)
+    file_name=$(get_download_file_name)
 
     read_path "请输入 ZFile 程序存放目录" "$HOME_DIR/$path_name/" true false "ZFILE_INSTALL_PATH"
     install_path="$INPUT_PATH"
@@ -1125,9 +1130,9 @@ process_service() {
 
 # 按安装目录确认服务归属，不能仅凭服务名停止其他实例。
 resolve_local_service() {
-    local install_path=$1 pid unit unit_id unit_type unit_user working_dir exec_start candidates candidate_path units properties key value binary
+    local install_path=$1 pid unit unit_id unit_type unit_user working_dir exec_start candidates candidate_path units properties key value
     local service_units=()
-    LOCAL_SERVICE="" LOCAL_SERVICE_TYPE="" LOCAL_SERVICE_USER=""
+    LOCAL_SERVICE="" LOCAL_SERVICE_TYPE="" LOCAL_SERVICE_USER="" LOCAL_SERVICE_LEGACY_BINARY=false
     install_path=$(readlink -f "$install_path") || return 1
     command -v systemctl &>/dev/null || return 0
     [ -d /run/systemd/system ] || return 0
@@ -1143,7 +1148,6 @@ resolve_local_service() {
     done < <(printf '%s\n' "$candidates" | sort -u)
     [ "${#service_units[@]}" -gt 0 ] || return 0
     properties=$(systemctl show "${service_units[@]}" -p Id -p Type -p User -p WorkingDirectory -p ExecStart) || return 1
-    binary="$install_path/zfile/$(get_container_name "$INSTALL_VERSION")"
     unit_id="" unit_type="" unit_user="" working_dir="" exec_start=""
     while IFS='=' read -r key value; do
         case "$key" in
@@ -1160,7 +1164,8 @@ resolve_local_service() {
         fi
         if [ "$candidate_path" = "$install_path" ] \
            || [[ "$exec_start" == *"path=$install_path/bin/start.sh ;"* ]] \
-           || [[ "$exec_start" == *"path=$binary ;"* ]]; then
+           || [[ "$exec_start" == *"path=$install_path/zfile/zfile ;"* ]] \
+           || [[ "$exec_start" == *"path=$install_path/zfile/zfile-pro ;"* ]]; then
             if [ -z "$unit_id" ]; then
                 log_error "安装目录 $install_path 对应服务缺少 Id，请检查 systemctl show 输出。" >&2
                 return 1
@@ -1170,6 +1175,9 @@ resolve_local_service() {
                 return 1
             fi
             LOCAL_SERVICE="$unit_id"
+            if [[ "$exec_start" == *"path=$install_path/zfile/zfile ;"* ]]; then
+                LOCAL_SERVICE_LEGACY_BINARY=true
+            fi
             LOCAL_SERVICE_TYPE="$unit_type"
             LOCAL_SERVICE_USER="$unit_user"
         fi
@@ -1229,9 +1237,16 @@ verify_local_program() {
     done
 }
 
+record_native_install() {
+    if [ "$(get_install_info install_version)" != 2 ] || [ "$(get_install_info install_type)" != 1 ]; then
+        sed -i -e 's/^install_type=.*/install_type=1/' -e 's/^install_version=.*/install_version=2/' \
+            -e "s|^install_download_url=.*|install_download_url=$1|" "$INSTALL_INFO_FILE"
+    fi
+}
+
 update_local_install() (
     set -e
-    local install_path=$1 url=$2 file_name=$3 work_dir backup_path="" service entry binary
+    local install_path=$1 url=$2 file_name=$3 work_dir backup_path="" service entry
     install_path=$(readlink -f "$install_path")
     work_dir=$(mktemp -d)
     trap 'result=$?; rm -rf -- "$work_dir"; if [ "$result" -ne 0 ]; then
@@ -1242,8 +1257,7 @@ update_local_install() (
     download_file "$url" "$work_dir/$file_name"
     mkdir "$work_dir/package"
     tar -zxf "$work_dir/$file_name" -C "$work_dir/package"
-    binary="zfile/$(get_container_name "$INSTALL_VERSION")"
-    if [ ! -f "$work_dir/package/$binary" ] || [ ! -f "$work_dir/package/bin/start.sh" ]; then
+    if [ ! -f "$work_dir/package/zfile/zfile-pro" ] || [ ! -f "$work_dir/package/bin/start.sh" ]; then
         log_error "更新包缺少主程序或启动脚本，未停止当前服务。"
         exit 1
     fi
@@ -1267,6 +1281,13 @@ update_local_install() (
     cp -a -- "$work_dir/package/." "$install_path/"
     cp -p -- "$backup_path/application.properties" "$install_path/application.properties"
     chmod +x "$install_path"/bin/*.sh
+    # 自定义服务可能直接执行旧路径，保留其 ExecStart 并将入口指向新程序。
+    if [ "$LOCAL_SERVICE_LEGACY_BINARY" = true ] && [ "$INSTALL_VERSION" = 1 ]; then
+        ln -sfnT zfile-pro "$install_path/zfile/zfile"
+    fi
+    # 停服使用原程序路径，新包启动和校验统一使用 zfile-pro。
+    INSTALL_VERSION=2
+    INSTALL_TYPE=1
     if [ -n "$service" ]; then
         log_info "正在启动系统服务 $service..."
         $(service_sudo) systemctl start "$service"
@@ -1274,9 +1295,7 @@ update_local_install() (
         "$install_path/bin/start.sh"
     fi
     verify_local_program "$install_path" "$service"
-    if [ "$INSTALL_TYPE" = "4" ] || [ "$INSTALL_TYPE" = "5" ]; then
-        sed -i 's/^install_type=.*/install_type=1/' "$INSTALL_INFO_FILE"
-    fi
+    record_native_install "$url"
     log_info "更新完成，程序备份目录为 $backup_path"
 )
 
@@ -1285,7 +1304,7 @@ release_version() (
     local tmp_file remote_version channel
     tmp_file=$(mktemp) || exit 1
     trap 'rm -f -- "$tmp_file"' EXIT
-    fetch_text "$PROGRAM_RELEASE_URL" "$tmp_file" 10 || exit 1
+    fetch_text "$PROGRAM_RELEASE_URL" "$tmp_file" 20 || exit 1
     remote_version=$(sed -n 's/^latestVersion=//p' "$tmp_file" | tr -d '\r')
     channel=$(sed -n 's/^releaseChannel=//p' "$tmp_file" | tr -d '\r')
     if [ "$channel" != stable ] \
@@ -1364,8 +1383,8 @@ update() {
     fi
 
     install_path=$(get_install_info "install_path")
-    url=$(get_download_url "$INSTALL_VERSION")
-    file_name=$(get_download_file_name "$INSTALL_VERSION")
+    url=$(get_download_url)
+    file_name=$(get_download_file_name)
 
     if [ ! -d "$install_path" ]; then
         log_error "安装路径 $install_path 不存在，可能是安装目录被删除了，无法进行更新！"
@@ -1380,7 +1399,10 @@ update() {
         # version.sh 与 Native 版本查询入口同时引入，旧包的 --version 会启动主服务。
         if [ -f "$install_path/bin/version.sh" ]; then
             check_program_update "$install_path" || return 1
-            [ "$PROGRAM_UPDATE_NEEDED" = true ] || return 0
+            if [ "$PROGRAM_UPDATE_NEEDED" = false ]; then
+                record_native_install "$url"
+                return 0
+            fi
         else
             log_warn "当前安装包未提供版本查询入口，无法自动比较程序版本。"
             read_yn "是否仍然下载正式版并更新 ZFile（下载完成后会停止旧程序并启动新版）" "n"
@@ -1405,11 +1427,16 @@ update() {
 
 # --------------- self update ---------------
 fetch_text() {
-    local url=$1 target=$2 timeout=$3
+    local url=$1 target=$2 timeout=$3 connect_timeout=10 tries=3
+    if [ "${4:-}" = background ]; then
+        connect_timeout=2
+        tries=1
+    fi
     if command -v curl &>/dev/null; then
-        curl -fsSL --connect-timeout 2 --max-time "$timeout" "$url" -o "$target"
+        curl -fsSL --connect-timeout "$connect_timeout" --max-time "$timeout" \
+            --retry "$((tries - 1))" --retry-delay 1 "$url" -o "$target"
     elif command -v wget &>/dev/null; then
-        wget -q --timeout="$timeout" --tries=1 -O "$target" "$url"
+        wget -q --timeout="$timeout" --tries="$tries" -O "$target" "$url"
     else
         echo "未安装 curl 或 wget" >&2
         return 1
@@ -1440,7 +1467,7 @@ check_script_update() (
     tmp_file=$(mktemp "$cache.XXXXXX" 2>>"$LOG_FILE") || exit 0
     trap 'rm -f -- "$tmp_file"' EXIT
     remote_version=""
-    if fetch_text "$SCRIPT_UPDATE_URL" "$tmp_file" 3 2>>"$LOG_FILE"; then
+    if fetch_text "$SCRIPT_UPDATE_URL" "$tmp_file" 3 background 2>>"$LOG_FILE"; then
         remote_version=$(script_version "$tmp_file")
         [ -n "$remote_version" ] || log_debug "脚本更新响应缺少有效版本号。" false
     else

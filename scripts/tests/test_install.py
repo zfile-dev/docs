@@ -34,7 +34,7 @@ echo "$*" >> "$HOME/download.calls"; cp "$TEST_ARCHIVE" "$2"''')
         self.command("curl", '''
 case "$*" in
     */latest-release.properties*)
-        echo checked >> "$HOME/program-check.calls"
+        echo "$*" >> "$HOME/program-check.calls"
         [ "${FAIL_RELEASE:-0}" = 0 ] || { echo 'release server unavailable' >&2; exit 22; }
         while [ $# -gt 0 ]; do
             if [ "$1" = -o ]; then
@@ -70,7 +70,7 @@ else exec /usr/bin/timeout "$@"; fi''')
             for pid in pids_file.read_text().splitlines():
                 try:
                     target = os.readlink(f"/proc/{pid}/exe")
-                    if target.removesuffix(" (deleted)") == str(self.path / "zfile/zfile-pro"):
+                    if target.removesuffix(" (deleted)") in (str(self.path / "zfile/zfile-pro"), str(self.path / "zfile/zfile")):
                         os.kill(int(pid), signal.SIGTERM)
                 except (FileNotFoundError, ProcessLookupError):
                     pass
@@ -333,7 +333,7 @@ case "$1" in
             echo "Type=${TEST_SERVICE_TYPE:-forking}"
             echo "User=root"
             echo "WorkingDirectory=$TEST_ROOT"
-            echo "ExecStart={ path=$TEST_ROOT/bin/start.sh ; argv[]=start.sh ; }"
+            echo "ExecStart={ path=$TEST_ROOT/${TEST_ENTRY:-bin/start.sh} ; argv[]=start.sh ; }"
             echo
         done ;;
     stop)
@@ -342,7 +342,12 @@ case "$1" in
         kill -TERM "$(tail -1 "$HOME/test-pids")" ;;
     start)
         echo start >> "$HOME/actions"
-        "$TEST_ROOT/bin/start.sh" ;;
+        if [ "$TEST_ENTRY" = zfile/zfile ]; then
+            "$TEST_ROOT/$TEST_ENTRY" 300 </dev/null >/dev/null 2>&1 &
+            echo $! >> "$HOME/test-pids"
+        else
+            "$TEST_ROOT/bin/start.sh"
+        fi ;;
     is-active) echo active ;;
     is-enabled) echo enabled ;;
     status) echo "selected=$2" ;;
@@ -509,9 +514,10 @@ esac''')
         self.assertIn("zfile.service (active=active, enabled=enabled)", header)
         self.assertNotIn("统一版", header)
         self.assertNotIn("当前安装版本", header)
-        self.info.write_text(self.info.read_text().replace("install_version=2", "install_version=1"))
+        self.make_legacy_native()
         legacy = self.run_script("status")
         self.assertIn("旧开源版", legacy.stdout)
+        self.assertIn(pid, legacy.stdout)
         labels = [line.split(" : ", 1)[0] for line in header.splitlines() if " : " in line]
         self.assertEqual({20}, {sum(1 if ord(char) < 128 else 2 for char in label) for label in labels})
 
@@ -617,17 +623,91 @@ esac''')
         self.assertIn(str(log), result.stdout)
         self.assertNotIn("manager message", result.stdout)
 
-    def test_legacy_update_records_native_type_for_following_operations(self):
+    def make_legacy_native(self):
+        self.info.write_text(self.info.read_text().replace("install_version=2", "install_version=1")
+                             .replace("ZFILE-PRO/zfile-pro-release", "ZFILE/zfile-release") + "custom=value\n")
+        (self.path / "zfile/zfile-pro").rename(self.path / "zfile/zfile")
+        (self.path / "bin/version.sh").unlink()
+
+    def test_legacy_native_migrates_after_verifying_unified_package(self):
         self.prepare_update()
+        self.make_legacy_native()
         self.env["TEST_ROOT"] = str(self.root / "another-install")
-        self.info.write_text(self.info.read_text().replace("install_type=1", "install_type=5") + "custom=value\n")
+        config = (self.path / "application.properties").read_bytes()
+        old_pid = (self.root / "test-pids").read_text().strip()
+        result = self.run_script("update")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("/ZFILE-PRO/zfile-pro-release_linux_", result.stdout)
+        self.assertFalse(Path(f"/proc/{old_pid}/exe").exists())
+        self.assertFalse((self.root / "version-query.calls").exists())
+        self.assertEqual(config, (self.path / "application.properties").read_bytes())
+        self.assertTrue(list((self.path / "backup").glob("*/zfile/zfile")))
+        record = self.info.read_text()
+        for value in ("install_version=2\n", "install_type=1\n", "custom=value\n", "/ZFILE-PRO/zfile-pro-release_linux_"):
+            self.assertIn(value, record)
+        pid = (self.root / "test-pids").read_text().splitlines()[-1]
+        self.assertIn(pid, self.run_script("status").stdout)
+        self.assertEqual(0, self.run_script("stop").returncode)
+        self.assertFalse(Path(f"/proc/{pid}/exe").exists())
+
+    @unittest.skipUnless(Path("/run/systemd/system").is_dir(), "需要 systemd 环境")
+    def test_legacy_service_running_binary_directly_uses_new_program(self):
+        self.prepare_update()
+        self.make_legacy_native()
+        self.env["TEST_ENTRY"] = "zfile/zfile"
+        result = self.run_script("update")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(["download", "stop", "start"], (self.root / "actions").read_text().splitlines())
+        self.assertTrue((self.path / "zfile/zfile").samefile(self.path / "zfile/zfile-pro"))
+        pid = (self.root / "test-pids").read_text().splitlines()[-1]
+        self.assertIn(pid, self.run_script("status").stdout)
+
+    def test_failed_legacy_start_preserves_record(self):
+        self.prepare_update()
+        self.make_legacy_native()
+        self.archive(start="exit 41")
+        before = self.info.read_bytes()
+        result = self.run_script("update")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("程序备份目录", result.stdout)
+        self.assertEqual(before, self.info.read_bytes())
+
+    def test_unified_program_with_stale_record_is_detected_and_reconciled_on_update(self):
+        self.prepare_update()
+        shutil.copy(self.path / "zfile/zfile-pro", self.path / "zfile/zfile")
+        self.info.write_text(self.info.read_text().replace("install_version=2", "install_version=1"))
+        pid = (self.root / "test-pids").read_text().strip()
+        status = self.run_script("status")
+        self.assertIn(pid, status.stdout)
+        self.assertIn("install_version=1\n", self.info.read_text())
+        self.env["TEST_RUNNING_VERSION"] = "5.1.1"
+        result = self.run_script("update")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertFalse((self.root / "actions").exists())
+        self.assertIn("install_version=2\n", self.info.read_text())
+        self.assertEqual(f"/proc/{pid}/exe\n", (self.root / "version-query.calls").read_text())
+
+    def test_legacy_java_open_source_update(self):
+        self.check_legacy_java_update(1, 4)
+
+    def test_legacy_update_records_native_type_for_following_operations(self):
+        self.check_legacy_java_update(2, 5)
+
+    def check_legacy_java_update(self, version, install_type):
+        self.prepare_update()
+        (self.path / "zfile/zfile-pro").unlink()
+        self.env["TEST_ROOT"] = str(self.root / "another-install")
+        self.info.write_text(self.info.read_text().replace("install_type=1", f"install_type={install_type}")
+                             .replace("install_version=2", f"install_version={version}") + "custom=value\n")
         stop = self.path / "bin/stop.sh"
         stop.write_text('#!/bin/bash\nkill -TERM "$(tail -1 "$HOME/test-pids")"\n')
         stop.chmod(0o755)
         result = self.run_script("update")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("install_type=1\n", self.info.read_text())
+        self.assertIn("install_version=2\n", self.info.read_text())
         self.assertIn("custom=value\n", self.info.read_text())
+        self.assertFalse((self.root / "version-query.calls").exists())
         result = self.run_script("stop")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         pid = (self.root / "test-pids").read_text().splitlines()[-1]
@@ -840,6 +920,8 @@ exit 1''')
                 calls = (self.root / "script-check.calls").read_text().splitlines()
                 self.assertEqual(1, len(calls))
                 self.assertIn("--max-time 3", calls[0])
+                self.assertIn("--connect-timeout 2", calls[0])
+                self.assertIn("--retry 0", calls[0])
                 self.assertEqual(available, f"发现脚本新版本 v{version}" in result.stdout)
                 if available:
                     self.assertIn("选择 8 更新脚本", result.stdout)
@@ -939,6 +1021,20 @@ exit 1''')
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertTrue((self.root / "actions").exists(), result.stdout)
         self.assertEqual(["download", "stop", "start"], (self.root / "actions").read_text().splitlines())
+
+    def test_manual_checks_allow_slow_dns_and_retry_timeouts(self):
+        self.prepare_update()
+        self.env["TEST_RUNNING_VERSION"] = "5.1.1"
+        result = self.run_script("update")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.script_response(SCRIPT.read_text())
+        result = self.run_script("self_update")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for operation, timeout in (("program", 20), ("script", 30)):
+            args = (self.root / f"{operation}-check.calls").read_text()
+            self.assertIn("--connect-timeout 10", args)
+            self.assertIn(f"--max-time {timeout}", args)
+            self.assertIn("--retry 2", args)
 
     def test_version_check_failure_preserves_running_program(self):
         self.prepare_update()
