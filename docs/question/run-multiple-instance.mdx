@@ -1,11 +1,38 @@
 # 如何运行多个 ZFile 实例
 
-请结合文档中这两个方法：
+多个实例之间需要保证**端口**和**数据目录（数据库、日志和缓存）**都不冲突。
 
-1. 找到配置文件所在路径，可参考：<a target="_blank" href="/config/config-path">配置文件路径</a>
-2. 修改配置文件中的端口，让它们不要冲突，可参考：<a target="_blank" href="/config/config-port">配置文件-启动端口</a>
-3. 修改配置文件中的数据库路径，让它们不要冲突，可参考：<a target="_blank" href="/config/config-db">配置文件-数据库配置</a>
+## Docker
 
-:::caution
-注意，所有配置修改后都需要重启 ZFile 才能生效。
+不需要修改配置文件。每个实例使用不同的容器名、宿主机端口和映射目录即可，例如第二个实例：
+
+```bash
+docker run -d --name=zfile-pro-2 --restart unless-stopped \
+    -p 8081:8080 \
+    -v /root/zfile-pro-2/db:/root/.zfile-v4/db \
+    -v /root/zfile-pro-2/logs:/root/.zfile-v4/logs \
+    -v /root/zfile-pro-2/cache:/root/.zfile-v4/cache \
+    -v /root/zfile-pro-2/tus:/tmp/tus \
+    -v /root/zfile-pro-2/file:/root/zfile-pro-2/file \
+    -v /var/run/docker.sock:/var/run/docker.sock:ro \
+    zhaojun1998/zfile-pro:latest
+```
+
+本例在第二个实例中填 `/root/zfile-pro-2/file`，宿主机和容器内使用同一个路径。需要接入已有目录，参阅[挂载宿主机文件夹](/config/docker-folders)。镜像名请以[安装向导](/install/guide?platform=docker)生成的命令为准。
+
+## Linux / Windows 安装包
+
+1. 把安装包解压到**另一个目录**，不要与已有实例共用安装目录。
+2. 在新目录中复制配置模板：`cp application.properties.example application.properties`（Windows 直接复制并重命名该文件）。
+3. 修改新实例的 `application.properties`：
+   - `server.port` 改为未被占用的端口，参考[启动端口](/config/config-port)；
+   - `zfile.db.path` 和 `zfile.log.path` 改为新的目录，例如 `${user.home}/.zfile-v4-2/db/zfile` 和 `${user.home}/.zfile-v4-2/logs`，参考[数据库配置](/config/config-db)。
+4. 在新目录中启动。
+
+:::warning 注意
+
+- 系统服务名固定为 `zfile`，同一台机器只能有**一个**实例注册为[系统服务](/question/systemd-config)，其他实例需要以普通方式启动。
+- 每个实例分别设置安装目录下 `application.properties` 的 `zfile.db.path` 和 `zfile.log.path`，使用不同的绝对路径。
+- 所有配置修改后都需要重启 ZFile 才能生效。
+
 :::

@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!build/
+!build/**
+!nginx-conf/
+!nginx-conf/default.conf

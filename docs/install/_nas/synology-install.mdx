@@ -1,0 +1,165 @@
+import Shot from '@site/component/doc/Shot';
+import PackageDownload from '@site/component/doc/PackageDownload';
+import { Steps } from '@rspress/core/theme';
+import { Method, UpdateGuideLink } from '@site/component/install-wizard/Choices';
+
+DSM 7.0 及以上可直接装套件。添加来源后能在套件中心更新，无法访问套件源时可手动上传。
+
+<Method id="source">
+
+### 从套件中心安装 {#dsm-package-source}
+
+<Steps>
+
+#### 添加套件来源 {#dsm-add-package-source}
+
+打开「套件中心」（首次打开需勾选同意服务条款），点击右上角的「设置」。
+
+<Shot src="/img/2026/11/09/nas-dsm/source-01-settings.png" alt="套件中心右上角的设置入口" />
+
+切换到「套件来源」选项卡，点击「新增」。
+
+按下表填写后点击「确定」：
+
+| 项目 | 填写内容 |
+|---|---|
+| 名称 | `ZFile`（仅用于显示，可自定义） |
+| 位置 | `https://c.jun6.net/nas/dsm` |
+
+<Shot src="/img/2026/11/09/nas-dsm/source-04-fill.png" alt="添加 ZFile 套件来源" />
+
+列表中出现 ZFile 套件来源后，点击「确定」关闭设置。
+
+#### 从「社群」安装 ZFile Pro {#dsm-install-from-source}
+
+套件中心左侧会出现「社群」。点击「社群」，找到 ZFile Pro，点击「安装套件」。
+
+<Shot src="/img/2026/11/09/nas-dsm/source-06-community.png" alt="从社群列表安装 ZFile Pro" />
+
+ZFile Pro 是第三方套件，DSM 会提示套件未经 Synology 验证，点击「同意」继续。
+
+套件中心会自动完成安装并启动 ZFile Pro，约需半分钟。
+
+安装完成后，在「已安装」中找到 ZFile Pro，点击「打开」，也可访问 `http://群晖IP:8899`。
+
+<Shot src="/img/2026/11/09/nas-dsm/source-09-open.png" alt="打开已安装的 ZFile Pro" />
+
+</Steps>
+
+</Method>
+
+<Method id="manual">
+
+### 手动上传套件 {#dsm-manual}
+
+<Steps>
+
+#### 下载安装包 {#dsm-download}
+
+按群晖处理器架构下载套件：
+
+<PackageDownload platform="synology" />
+
+不确定处理器类型时，可在 DSM「控制面板 → 信息中心 → 常规」查看「CPU」一栏，或在群晖官网查询对应型号的处理器。
+
+#### 打开套件中心 {#dsm-package-center}
+
+用管理员账号登录 DSM，点击桌面或主菜单中的「套件中心」。
+
+首次打开套件中心时会显示服务条款，勾选「我已阅读并同意套件中心服务条款」后点击「确定」。
+
+#### 上传套件 {#dsm-upload}
+
+点击右上角的「手动安装」，点击「浏览」选择下载好的 `.spk` 文件，再点击「下一步」上传。
+
+<Shot src="/img/2026/10/25/nas-dsm/install-04-manual-install.png" alt="套件中心的手动安装按钮" />
+
+<Shot src="/img/2026/10/25/nas-dsm/install-06-next.png" alt="选中下载的 spk 套件后继续" />
+
+#### 确认并完成安装 {#dsm-finish}
+
+DSM 会提示套件由第三方开发人员提供，点击「同意」继续。
+
+确认套件名称和版本，保持勾选「安装完成后立即启动」，点击「完成」。安装约需半分钟。
+
+<Shot src="/img/2026/10/25/nas-dsm/install-08-done.png" alt="确认套件名称和版本" />
+
+在套件中心「已安装」中找到 ZFile Pro，点击「打开」；也可以从 DSM 主菜单点击 ZFile Pro 图标，或直接访问 `http://群晖IP:8899`。
+
+<Shot src="/img/2026/10/25/nas-dsm/install-10-open.png" alt="打开已安装的 ZFile Pro" />
+
+</Steps>
+
+</Method>
+
+### 初始化 ZFile {#dsm-init}
+
+首次打开会进入 ZFile 初始化页面，填写站点名称和管理员账号密码后点击「开始安装」。
+
+### 让 ZFile 访问共享文件夹 {#dsm-shared-folder}
+
+ZFile 以系统内部用户 `zfilepro` 运行，默认无权读写任何共享文件夹。要把共享文件夹添加为本地存储源，需先给 `zfilepro` 授予该共享文件夹的权限。
+
+<Steps>
+
+#### 给 zfilepro 授权 {#dsm-grant}
+
+打开「控制面板 → 共享文件夹」，选中要给 ZFile 使用的共享文件夹（示例为 `data`），点击「编辑」。
+
+<Shot src="/img/2026/10/25/nas-dsm/storage-03-edit.png" alt="在共享文件夹中选中 data 并编辑" />
+
+切换到「权限」选项卡，在左上角下拉框中选择「系统内部用户帐号」。
+
+<Shot src="/img/2026/10/25/nas-dsm/storage-05-internal-users.png" alt="切换到系统内部用户帐号" />
+
+在 `zfilepro` 一行勾选「可读写」（只需浏览和下载时可勾选「只读」），然后点击「保存」。
+
+<Shot src="/img/2026/10/25/nas-dsm/storage-06-zfilepro-rw.png" alt="为 zfilepro 配置文件夹权限" />
+
+#### 在 ZFile 中添加本地存储源 {#dsm-add-storage}
+
+登录 ZFile 管理后台，进入「存储源管理」，点击「添加存储源」。
+
+填写存储源名称，存储策略选择「本地存储」，点击「下一步」。
+
+「文件路径」填写共享文件夹的完整路径，格式为 `/volume<存储空间编号>/<共享文件夹名>`，例如存储空间 1 上的 `data` 为 `/volume1/data`。可点击「测试连接」检查路径是否可访问。
+
+<Shot src="/img/2026/10/25/nas-dsm/storage-13-path.png" alt="填写 DSM 的完整共享文件夹路径" />
+
+点击「下一步」后点击「保存设置」。
+
+回到 ZFile 首页即可浏览该共享文件夹。通过 ZFile 上传的文件会继承共享文件夹的权限，在 File Station 和 SMB 中可正常访问。
+
+:::tip 提示
+
+共享文件夹中由 DSM 生成的 `@eaDir`、`#recycle` 等系统目录，可在管理后台「存储源管理」中点击该存储源操作菜单里的「文件过滤」添加规则隐藏。
+
+:::
+
+</Steps>
+
+### 常见问题 {#dsm-faq}
+
+#### 如何升级？ {#dsm-upgrade}
+
+<UpdateGuideLink platform="synology" />
+
+#### 数据和配置保存在哪里？ {#dsm-data}
+
+| 内容 | 路径 |
+|---|---|
+| 配置文件 | `/var/packages/ZFilePro/etc/application.properties` |
+| 数据库 | `/var/packages/ZFilePro/var/db/` |
+| 运行日志 | `/var/packages/ZFilePro/var/logs/` |
+
+修改配置文件后，在套件中心停用再启用 ZFile Pro 使其生效。
+
+#### 启动失败怎么办？ {#dsm-start-fail}
+
+套件中心会提示失败原因。通过 SSH 登录群晖后，查看 `/var/packages/ZFilePro/var/logs/console.log` 获取详细日志。若提示端口 `8899` 已被占用，请先停用占用该端口的程序。
+
+#### 如何卸载？ {#dsm-uninstall}
+
+在套件中心「已安装」中点击 ZFile Pro 进入详情页，点击「打开」右侧的下拉按钮，选择「卸载」并确认。
+
+卸载会保留数据库、配置和日志（位于 `/volume<编号>/@appdata/ZFilePro`、`@appconf/ZFilePro`、`@apphome/ZFilePro`），重新安装时会沿用。

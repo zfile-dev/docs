@@ -1,24 +1,50 @@
-# Nginx 反向代理配置
+---
+title: 反向代理配置
+---
 
-先说解决办法，检查反向代理服务器是否有配置：
+import NginxConfigBuilder from '@site/component/doc/NginxConfigBuilder';
 
-```bash
-proxy_set_header Host $host:$server_port;
-proxy_set_header X-Forwarded-Proto $scheme;
-```
+# 反向代理配置（域名访问 / HTTPS）
 
-如果没有或和**上面不一致**，请修改反向代理服务器配置文件，添加或修改上述两行。
+使用面板时，直接看 [1Panel 图文教程](/config/onepanel-domain) 或 [宝塔图文教程](/config/baota-domain)。手动管理 Nginx 时，按下面的步骤设置。
 
-原因如图所示：
+## 推荐配置 {#config}
 
-<img className={'sm:w-3/4'} src='/img/2025/7/13/http-proxy-header.png'/>
+将域名的 `A` 记录指向服务器 IP。下面以直接接收用户请求的 Nginx 为例。在对应网站的 `server` 中配置代理，已有 `location /` 时请合并。
 
-## 修改示例
+<NginxConfigBuilder />
 
-### 宝塔 PHP 项目
+ZFile 按 `X-Forwarded-Host` → `Host` 的顺序识别访问域名，并支持 `X-Forwarded-Port`、`X-Forwarded-Proto`。如果前面还有 CDN 或负载均衡，检查每一层收到的域名、协议和外部端口，避免用内部的 HTTP 和端口覆盖访客访问的 HTTPS 地址。
 
-<img className={'sm:w-3/4'} src='/img/2025/7/13/baota-proxy-php.png'/>
+## 常见问题 {#faq}
 
-### 宝塔其他项目
+### 打开域名提示 502 {#bad-gateway}
 
-<img className={'sm:w-3/4'} src='/img/2025/7/13/baota-proxy-other.png'/>
+在运行代理的机器或容器里请求上游地址。如果无法连接，核对 ZFile 是否启动、端口是否正确，以及代理能否访问目标地址。若上游正常，请查看 Nginx 错误日志，检查代理目标协议是否与实际服务一致。
+
+### 启用了 HTTPS，但直链下载被重定向到 http {#https-redirect-http}
+
+反向代理没有传递 `X-Forwarded-Proto`，ZFile 会认为用户是通过 http 访问的。按[推荐配置](#config)添加 `proxy_set_header X-Forwarded-Proto $scheme;`。
+
+同样的原因也会导致浏览器提示「此网站使用的不是安全链接，该文件可能已被篡改」：页面是 https，下载链接却是 http。
+
+### 通过域名访问，却被重定向到内网地址或 127.0.0.1 {#redirect-internal}
+
+先检查 `X-Forwarded-Host` 和 `Host`。代理未传递外部域名时，ZFile 可能只收到上游地址。按[推荐配置](#config)修正相应的请求头。
+
+### 后台自动识别的地址不正确 {#address-mismatch}
+
+用对外域名进入「基础设置 → 服务地址」，对比「当前访问」和「后端收到」的地址。点击「服务器请求头」，查看域名、协议、端口是哪一项有误。
+
+- 能修改代理时，按[推荐配置](#config)修正请求头，重新加载后应显示「配置正常」。
+- 不能修改代理且只需一个地址时，选择「手动指定」，填写完整外部地址，例如 `https://pan.example.com`，保存设置。使用多个域名时优先修正代理。
+
+![配置正确时自动识别显示外部域名](/img/install/service-address.webp)
+
+### 下载 1 GB 以上的文件失败 {#download-1g}
+
+先对比直接下载和经过代理的结果。如果只有代理下载中断，检查代理错误日志、超时与临时目录空间。Nginx 的 `proxy_max_temp_file_size` 控制响应写入临时文件的大小，并非下载文件的大小上限。可在下载路径尝试 `proxy_buffering off;`，详见 [Nginx 代理文档](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_max_temp_file_size)。
+
+### 上传提示 413 {#upload-413}
+
+反向代理允许的请求体小于 ZFile 的上传分片大小，见[上传失败怎么办](/question/upload-fail)。

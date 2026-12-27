@@ -1,0 +1,307 @@
+.zf-deploy {
+  --zf-rule: var(--rp-c-divider-light);
+  --zf-text: var(--rp-c-text-1);
+  --zf-subtle: var(--rp-c-text-2);
+  --zf-accent: var(--rp-c-brand-dark);
+  --zf-pad: 22px;
+  container-type: inline-size;
+  margin-block: 26px;
+  color: var(--zf-text);
+  background: var(--rp-c-bg);
+  border: 1px solid var(--zf-rule);
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.zf-deploy > * { padding-inline: var(--zf-pad); }
+.zf-deploy > * + * { border-top: 1px solid var(--zf-rule); }
+.zf-deploy svg { flex: none; }
+.zf-form-heading, .zf-volume-help {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.zf-form-top {
+  min-height: 56px;
+  background: var(--rp-c-bg);
+  border-radius: 14px 14px 0 0;
+}
+.rp-doc .zf-deploy .zf-form-heading :is(h2,h3) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--zf-text);
+}
+.zf-form-top svg { color: var(--zf-accent); }
+.zf-deploy button, .zf-deploy summary, .zf-deploy .zf-segments label { cursor: pointer; }
+.zf-deploy button {
+  background: none;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+}
+.zf-deploy .zf-action, .zf-volume-help a {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--zf-accent);
+}
+.zf-deploy .zf-reset, .zf-deploy .zf-reset svg { color: var(--zf-subtle); }
+.zf-deploy .zf-action:hover { color: var(--zf-accent); text-decoration: underline; text-underline-offset: 3px; }
+.zf-basic, .zf-db, .zf-advanced-fields, .zf-db-details {
+  display: grid;
+  gap: 16px;
+  padding-block: 20px;
+}
+.zf-setting, .zf-config-field {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+}
+.zf-setting > :first-child, .zf-config-field > :first-child { font-weight: 500; }
+.zf-segments {
+  display: inline-flex;
+  width: fit-content;
+  align-items: stretch;
+  max-width: 100%;
+  padding: 3px;
+  background: var(--rp-c-bg);
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 9px;
+}
+.zf-segments label { display: flex; position: relative; flex: 1 0 auto; }
+.zf-segments input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  margin: 0;
+  z-index: 1;
+}
+.zf-segments span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 35px;
+  padding: 3px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--zf-subtle);
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.zf-segments label:hover span { color: var(--zf-accent); }
+.zf-segments input:checked + span {
+  background: var(--rp-c-brand-tint);
+  box-shadow: inset 0 0 0 1px var(--rp-c-brand-lighter);
+  color: var(--zf-accent);
+  font-weight: 600;
+}
+.zf-segments input:focus-visible + span { outline: 2px solid var(--rp-c-brand); outline-offset: 1px; }
+.zf-deploy input:is([type=text], [type=password]) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 8px;
+  font: 14px/1.5 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  color: var(--zf-text);
+  background: var(--rp-c-bg);
+}
+.zf-deploy input:is([type=text],[type=password]):focus {
+  outline: none;
+  border-color: var(--rp-c-brand);
+  box-shadow: 0 0 0 3px var(--rp-c-brand-tint);
+}
+.zf-port, .zf-db-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.zf-deploy .zf-port input[type=text] { width: 102px; }
+.zf-port bdi { white-space: nowrap; }
+.zf-port > span, .zf-db-options > span, .zf-volume-help, .rp-doc .zf-deploy p, .rp-doc .zf-wizard .zf-socket-note {
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.zf-folders { padding-block: 16px; }
+.zf-folders .zf-form-heading { gap: 10px 16px; margin-bottom: 8px; }
+.rp-doc .zf-deploy p { margin: 0; }
+.zf-volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(150px,.69fr) 32px;
+  column-gap: 10px;
+  align-items: center;
+}
+.zf-volume-labels { margin: 16px 0 5px; font-size: 13px; font-weight: 500; color: var(--zf-subtle); }
+.zf-volume-fields + .zf-volume-fields { margin-top: 10px; }
+.zf-folder-input { display: block; position: relative; }
+.zf-folder-input svg { position: absolute; top: 12px; left: 11px; color: var(--zf-subtle); }
+.zf-deploy .zf-folder-input input[type=text] { padding-left: 36px; }
+.zf-volume-arrow { display: grid; place-items: center; color: var(--zf-subtle); }
+.zf-compact-label { display: none; }
+.zf-destination {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 42px;
+  gap: 4px;
+  padding-inline: 12px 4px;
+  background: var(--rp-c-brand-tint);
+  border-radius: 8px;
+  color: var(--zf-accent);
+}
+.zf-destination input {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: 14px/1.5 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+.zf-deploy .zf-destination input {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.zf-deploy .zf-tool { display: grid; place-items: center; width: 32px; height: 36px; }
+.zf-tool:hover { background: var(--rp-c-brand-tint); }
+.zf-deploy .zf-remove { color: var(--zf-subtle); }
+.zf-deploy .zf-remove:hover { color: var(--zf-danger); background: rgb(222 50 38 / 9%); }
+.zf-feedback {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  color: var(--rp-c-bg);
+  background: var(--zf-text);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.zf-mapping-warning {
+  margin: 8px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--rp-c-brand-light);
+  border-radius: 8px;
+  background: var(--rp-c-brand-tint);
+  color: var(--zf-text);
+  font-size: 14px;
+}
+.zf-mapping-warning strong { color: var(--zf-accent); }
+.zf-mapping-warning p { margin: 3px 0 8px; color: var(--zf-subtle); }
+.zf-mapping-diagram {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.zf-mapping-diagram span:not(.zf-mapping-arrow) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--rp-c-bg);
+}
+.zf-mapping-diagram code { overflow-wrap: anywhere; }
+.zf-mapping-arrow { color: var(--zf-accent); font-size: 13px; white-space: nowrap; }
+.zf-root-field { display: grid; gap: 4px; }
+.zf-root-field > span { color: var(--zf-subtle); font-size: 13px; }
+.zf-volume-help { margin-top: 6px; font-size: 13px; }
+.zf-db-details { padding: 0; gap: 12px; }
+.zf-password { display: flex; gap: 6px; align-items: center; }
+.zf-password button { flex-shrink: 0; }
+.rp-doc .zf-deploy .zf-advanced { margin: 0; background: none; padding: 0 var(--zf-pad); border-radius: 0; }
+.rp-doc .zf-deploy .zf-advanced summary {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 57px;
+  padding-block: 8px;
+  font-weight: 500;
+}
+.zf-advanced summary::-webkit-details-marker { display: none; }
+.zf-advanced summary::before, .zf-advanced summary::after { display: none; }
+.zf-advanced summary span { font-size: 14px; font-weight: 400; color: var(--zf-subtle); }
+.zf-advanced summary svg { margin-left: auto; }
+.zf-advanced[open] summary svg { transform: rotate(180deg); }
+.zf-advanced-fields { padding-top: 0; gap: 12px; }
+.zf-config-toggle { display: flex; gap: 8px; align-items: center; min-height: 40px; cursor: pointer; }
+.zf-config-toggle input { width: 17px; height: 17px; accent-color: var(--rp-c-brand-dark); }
+.zf-form-hint, .zf-form-error {
+  padding-block: 12px;
+  font-size: 14px;
+  border-radius: 0 0 14px 14px;
+}
+.zf-form-hint { background: var(--rp-c-bg); color: var(--zf-subtle); }
+.zf-form-error { background: var(--zf-warning-bg); }
+.zf-port span.zf-invalid { color: var(--zf-danger); }
+@container (max-width: 660px) {
+  .zf-setting, .zf-config-field { display: flex; align-items: stretch; flex-direction: column; gap: 6px; }
+  .zf-compact-label { display: block; color: var(--zf-subtle); font-size: 13px; margin-bottom: 5px; }
+  .zf-volume-labels, .zf-volume-arrow { display: none; }
+  .zf-volume-fields {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) 32px;
+    gap: 10px 12px;
+    margin-top: 12px;
+  }
+  .zf-source { grid-column: 1 / -1; }
+  .zf-target { grid-column: 1 / -1; }
+  .zf-deploy .zf-remove { position: absolute; top: -14px; right: -4px; width: 42px; height: 40px; }
+  .zf-volume-fields + .zf-volume-fields { border-top: 1px dashed var(--zf-rule); padding-top: 15px; margin-top: 18px; }
+  .zf-volume-fields + .zf-volume-fields .zf-remove { top: 2px; }
+  .zf-basic .zf-segments, .zf-folders .zf-segments { width: 100%; }
+  .zf-segments span { min-height: 38px; padding-inline: 9px; }
+  .zf-deploy input:is([type=text],[type=password]) { font-size: 16px; }
+  .zf-form-top, .zf-form-heading { gap: 0; }
+  .zf-form-heading .zf-action, .zf-volume-help a { min-height: 44px; }
+  .zf-deploy .zf-port input[type=text] { width: 82px; }
+  .zf-port { gap: 8px; }
+  .zf-port > span { font-size: 13px; }
+  .zf-volume-help { gap: 0; }
+  .zf-volume-help span { margin-top: 4px; }
+  .zf-mapping-diagram { grid-template-columns: 1fr; gap: 5px; }
+  .zf-mapping-arrow { text-align: center; }
+  .zf-deploy .zf-advanced summary { flex-wrap: wrap; column-gap: 10px; }
+  .zf-deploy .zf-advanced summary span { font-size: 13px; }
+}
+@container (max-width: 360px) {
+  .zf-segments span { padding-inline: 6px; font-size: 13px; }
+  .zf-volume-fields { grid-template-columns: minmax(0, 1fr) 32px; column-gap: 6px; }
+  .zf-destination { padding-inline: 7px 2px; gap: 1px; }
+  .zf-destination > span:first-child { font-size: 13px; }
+  .zf-port bdi { display: block; }
+  .zf-db-options { gap: 6px; }
+  .zf-db-options .zf-segments { width: 100%; }
+  .zf-advanced summary span { display: none; }
+}
+@media (max-width: 700px) {
+  .zf-deploy { --zf-pad: 14px; margin-block: 16px; }
+  .zf-basic, .zf-db { gap: 12px; padding-block: 14px; }
+  .zf-folders { padding-block: 14px; }
+}

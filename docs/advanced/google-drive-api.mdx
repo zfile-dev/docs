@@ -1,47 +1,27 @@
 # 自建 Google Drive API
 
-:::info 提示
-因 Google Drive API **公开接口**审核较复杂，且公共接口 API 调用次数共享，所以建议使用**自建测试/开发 API**。
-:::
+在 [Google Cloud 控制台](https://console.cloud.google.com/apis/dashboard) 选择或新建一个项目，以下 API、同意屏幕和凭据均需在同一项目中配置。
 
-## 1. 打开 Google Drive API Console
+## 1. 启用 Google Drive API {#enable}
 
-https://console.cloud.google.com/apis/dashboard
+打开「API 和服务 → 库」，搜索 `Google Drive API` 并启用（已显示「管理」说明已启用）。
 
-## 2. 点击 "启用 API 和服务"
+## 2. 配置授权页面 {#consent}
 
-<img className={'sm:w-2/3'} src='/img/2022/08/25/iK94XQ.png'/>
+进入 Google Auth Platform，按向导填写应用名称、支持邮箱和联系人，并选择适合你账号的受众类型。外部应用处于测试状态时，在「受众」中添加要接入的 Google 账号作为测试用户。
 
-## 3. 搜索 `google drive api`
+## 3. 创建 OAuth 客户端 {#credentials}
 
-<img className={'sm:w-2/3'} src='/img/2022/08/25/KIqhuq.jpg'/>
+在「客户端」中新建 OAuth 客户端：应用类型选「Web 应用」，在**已获授权的重定向 URI** 中添加：
 
-## 4. 启用 API 功能
+```text
+http://localhost:18998/gd/callback
+```
 
-点击启用, 我这里点过了，所以是管理, 启用后也点击管理
+「JavaScript 来源」可留空。若使用自定义回调地址，请填入 ZFile 中显示的完整地址。详见 [Google 创建凭据指南](https://developers.google.com/workspace/guides/create-credentials)。
 
-<img className={'sm:w-2/3'} src='/img/2022/08/25/kW9iOB.png'/>
+## 4. 回到 ZFile 授权 {#authorize}
 
-## 5. 创建凭证
+将客户端 ID 填入 `clientId`，客户端密钥填入 `SecretKey`，再按 [Google Drive 授权步骤](/example/google-drive#authorize) 完成连接。
 
-<img className={'sm:w-2/3'} src='/img/2022/08/25/bIgrGq.png'/>
-
-## 6. 创建 OAuth2 API
-
-<img className={'sm:w-2/3'} src='/img/2022/08/25/TDuLdl.png'/>
-
-## 7. 保存好你的 Client ID 和 Client Secret
-
-<img className={'sm:w-2/3'} src='/img/2022/08/25/C7zlKO.png'/>
-
-## 8. 创建 OAuth2 屏幕
-
-<img className={'sm:w-2/3'} src='/img/2022/08/25/9w30St.png'/>
-
-## 9. 添加测试用户
-
-<img className={'sm:w-2/3'} src='/img/2022/08/25/W4foQr.png'/>
-
-## 10. 完成
-
-现在可以使用第七步保存的 Client ID 和 Client Secret 去 ZFile 填写了
+如遇到 `redirect_uri_mismatch`，逐项核对协议、主机、端口和路径是否与控制台登记完全一致；已登记旧地址的可在 ZFile 中切换到「自定义地址」继续使用。

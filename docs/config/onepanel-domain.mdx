@@ -1,0 +1,72 @@
+# 1Panel 配置域名和 HTTPS
+
+使用 [1Panel 安装 ZFile](/install/guide?platform=onepanel) 后，可通过反向代理把访问地址从 `http://服务器地址:8080` 换成 `https://pan.example.com`。下文以 1Panel 2.6.1 为例，假设 OpenResty 与 ZFile 在同一台服务器上。
+
+域名已能打开 ZFile 时，可直接[申请证书](#free)；已有证书时，跳至[启用 HTTPS](#https)。
+
+## 1. 准备域名和网站服务 {#prepare}
+
+1. 在域名服务商处添加 `A` 记录，主机记录填 `pan`（以 `pan.example.com` 为例），记录值填服务器公网 IPv4 地址。
+2. 在「应用商店 → 已安装」查看 ZFile 的宿主机端口（下文以 `8080` 为例，请按实际端口替换）。
+3. 在「应用商店」安装并启动 OpenResty，确保安全组和防火墙放行 TCP `80` 和 `443` 端口。
+
+## 2. 创建反向代理网站 {#proxy}
+
+打开「网站 → 网站」，点击「创建」，选择「反向代理」。
+
+![1Panel 网站列表中的创建按钮](/img/install/onepanel/websites.webp)
+
+| 字段 | 示例值 |
+| --- | --- |
+| 域名 | `pan.example.com`（不加协议和路径） |
+| 端口 | `80` |
+| 代理地址 | 左侧选 `http`，右侧填 `127.0.0.1:8080`（ZFile 宿主机端口） |
+
+代号保持面板自动生成的值即可。
+
+<img src="/img/install/onepanel/domain.webp" alt="反向代理表单中的域名和代理地址" width="610" />
+
+点击「确认」后访问 `http://pan.example.com`，能打开 ZFile 页面说明反代生效。
+
+## 3. 申请证书 {#free}
+
+如已有证书，直接[启用 HTTPS](#https)。在 1Panel 申请免费证书：打开「网站 → 证书」，点击「申请证书」。
+
+![1Panel 证书页的申请证书与 Acme 账户按钮](/img/install/onepanel/ssl-entry.webp)
+
+1. 类型选「ACME」，主域名填 `pan.example.com`（也可从网站选取）。
+2. 选择可用的「Acme 账户」（列表为空时先回证书页点击「Acme 账户」新建）。
+3. 选择验证方式：单域名已解析且公网能访问 80 端口时选「HTTP」；通配符域名或未开放 80 端口时选「DNS 账号」或「手动解析」。
+4. 勾选「自动续签」（HTTP 验证适用），点击「确认」等待签发。
+
+<img src="/img/install/onepanel/free.webp" alt="1Panel 申请证书，填写主域名、选择 ACME 账户并通过 HTTP 验证" width="540" />
+
+更多验证方式参考 [1Panel 申请证书文档](https://1panel-dev.github.io/docs/v2/user_manual/websites/certificate_create/)。
+
+## 4. 启用 HTTPS {#https}
+
+回到「网站 → 网站」，点击该域名的「配置 → 基本 → HTTPS」。打开「启用 HTTPS」，端口保持 `443`，将「HTTP 选项」设为「访问 HTTP 自动跳转到 HTTPS」。
+
+按证书来源选择其一：
+
+### 使用面板中的证书 {#saved}
+
+「SSL 选项」选「选择已有证书」，在「Acme 账户」中选择签发该证书的账户（手动上传的证书显示为「手动创建」），再选中对应域名。
+
+<img src="/img/install/onepanel/https.webp" alt="1Panel 已开启 HTTPS 和 HTTP 自动跳转，SSL 选项为选择已有证书，选中的证书是 pan.example.com" width="660" />
+
+### 手动导入证书文件 {#import}
+
+若证书尚未上传到面板，「SSL 选项」选「手动导入证书」，「导入方式」选「粘贴代码」，分别粘贴「私钥 (KEY)」和含完整证书链的「证书 (PEM 格式)」。
+
+<img src="/img/install/onepanel/https-import.webp" alt="SSL 选项已切换为手动导入证书，导入方式已选择粘贴代码" width="638" />
+
+## 5. 验证域名 {#check}
+
+点击「保存」，访问 `https://pan.example.com` 确认证书有效且 HTTP 会自动跳转至 HTTPS。
+
+通过域名登录 ZFile 后台，打开「基础设置 → 服务地址」，确认「自动识别」显示 `https://pan.example.com` 且状态为「配置正常」。
+
+![ZFile 自动识别的 HTTPS 服务地址](/img/install/service-address.webp)
+
+确认域名访问和文件直链正常后，可按需在防火墙关闭对 ZFile 宿主机端口的公网直连。如遇 502、直链跳转 HTTP 或上传报错，见[反向代理常见问题](/question/nginx-proxy-config#faq)。

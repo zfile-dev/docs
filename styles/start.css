@@ -1,0 +1,121 @@
+.rp-doc .zf-start {
+  --zf-line: var(--rp-c-divider-light);
+  --zf-muted: var(--rp-c-text-2);
+  max-width: 1050px;
+  margin-inline: auto;
+}
+.zf-start .zf-start-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.rp-doc .zf-start h2 {
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.rp-doc:has(> .zf-start) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  max-width: 1050px;
+  margin-inline: auto;
+}
+.rp-doc:has(> .zf-start) .zf-article-title h1 { margin: 0; font-size: clamp(25px, 2.4vw, 34px); line-height: 1.3; }
+.rp-doc .zf-start { grid-column: 1 / -1; width: 100%; }
+.rp-doc .zf-start h2 { font-size: 19px; line-height: 1.5; }
+.rp-doc .zf-start h2::before { display: none; }
+.rp-doc .zf-start a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rp-c-brand-dark);
+  text-decoration: none;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.rp-doc .zf-start a:hover { color: var(--rp-c-brand); }
+.rp-doc a.zf-release { display: inline-flex; gap: 4px; align-items: center; min-height: 44px; color: var(--rp-c-text-2); font-size: 14px; text-decoration: none; }
+.rp-doc .zf-start > p {
+  color: var(--zf-muted);
+  margin: 12px 0 32px;
+  line-height: 1.8;
+}
+.zf-start-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  margin-top: 12px;
+}
+.rp-doc .zf-start-grid a {
+  display: grid;
+  grid-template-columns: 34px auto;
+  justify-content: start;
+  align-content: center;
+  gap: 1px 10px;
+  min-height: 92px;
+  padding: 12px 16px;
+  color: var(--rp-c-text-1);
+  border-radius: 12px;
+  border: 1px solid var(--zf-line);
+}
+.zf-start-grid strong { font-size: 17px; font-weight: 500; line-height: 1.6; }
+.zf-start-grid small { color: var(--zf-muted); font-size: 13px; line-height: 1.6; font-weight: 400; }
+.zf-icon {
+  grid-row: span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+}
+.zf-icon--script { color: var(--rp-c-text-2); }
+.rp-doc .zf-start-grid a:is(:hover,:focus-visible) {
+  border-color: var(--rp-c-brand-light);
+  background: var(--rp-c-brand-tint);
+}
+.zf-start .zf-topics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+  margin: 42px 0 36px;
+}
+.rp-doc .zf-topics h2 { margin-bottom: 12px; }
+.rp-doc .zf-topics a {
+  display: flex;
+  justify-content: space-between;
+  min-height: 46px;
+  color: var(--rp-c-text-1);
+  font-weight: 400;
+  border-bottom: 1px solid var(--zf-line);
+}
+.rp-doc .zf-topics a svg { color: var(--zf-muted); flex-shrink: 0; }
+.rp-doc .zf-topics a:hover svg { color: inherit; }
+@media (min-width: 1280px) and (max-width: 1399px), (max-width: 1040px) {
+  .rp-doc .zf-start-grid a { grid-template-columns: 28px auto; gap: 0 8px; padding-inline: 12px; }
+  .zf-start-grid .zf-icon { font-size: 26px; }
+}
+@media (max-width: 900px) {
+  .zf-start-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .zf-start .zf-topics { gap: 18px; }
+}
+.zf-jump { display: none; }
+@media (max-width: 700px) {
+  .zf-jump { display: flex; justify-content: space-between; margin-bottom: 12px; }
+  .zf-topics section { scroll-margin-top: calc(var(--rp-nav-height) + var(--rp-sidebar-menu-height) + 12px); }
+  .rp-doc .zf-start > p { font-size: 15px; margin: 6px 0 0; }
+  .rp-doc .zf-start a { font-size: 14px; }
+  .rp-doc .zf-start h2 { font-size: 17px; }
+  .rp-doc .zf-start .zf-topics { grid-template-columns: 1fr; margin: 28px 0 22px; gap: 24px; }
+  .rp-doc .zf-topics h2 { margin-bottom: 4px; }
+  .rp-doc .zf-start-grid a { min-height: 80px; grid-template-columns: 22px auto; gap: 3px 8px; }
+  .zf-start-grid strong { font-size: 16px; }
+  .zf-start-grid small { grid-column: 1 / -1; }
+  .zf-start-grid .zf-icon { grid-row: 1; font-size: 22px; }
+  .zf-start-grid { margin-top: 6px; }
+}

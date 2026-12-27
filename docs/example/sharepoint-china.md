@@ -1,3 +1,17 @@
 # SharePoint 世纪互联
 
-[获取 OneDrive 访问令牌](https://zfile.jun6.net/onedrive/china-authorize)
+将世纪互联版 SharePoint 网站的文档库接入为存储源。
+
+## 获取授权 {#authorize}
+
+「应用凭据」与「回调地址」保持默认，按 [OneDrive 授权步骤](/example/onedrive#authorize) 登录世纪互联账号并完成授权。
+
+## 选择网站和文档库 {#site}
+
+授权完成后依次选择目标「网站」和「文档库」并保存。
+
+:::tip 选不到目标网站？
+
+先用同一账号在浏览器确认能正常访问该网站，并核对当前选择的存储类型是否为世纪互联版本。
+
+:::

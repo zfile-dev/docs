@@ -1,0 +1,43 @@
+import Shot from '@site/component/doc/Shot';
+import PackageDownload from '@site/component/doc/PackageDownload';
+import { Method } from '@site/component/install-wizard/Choices';
+
+<Method id="fndepot">
+
+### 通过 FnDepot 更新 {#fnos-update-from-fndepot}
+
+先[添加 ZFile 应用源](/install/guide?platform=fnos&method=fndepot#fnos-add-fndepot-source)。手动安装的应用也可以通过 FnDepot 更新。
+
+FnDepot 默认每 3 小时同步一次外部源。新版本发布后想立即检查，可在「外部源管理」中点击 ZFile 应用源右侧的同步按钮。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-u01-sync.png" alt="检查可用更新" />
+
+点击左侧的「可更新」，ZFile Pro 会显示当前版本和可更新的版本，点击「更新」。下载完成后按钮变为「安装」，再点击一次。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-u02-update.png" alt="选择 ZFile Pro 更新" />
+
+在更新确认中点击「确定」，更新约需半分钟。
+
+完成后在「已安装」中可以看到 ZFile Pro 已是新版本。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-u04-updated.png" alt="确认已更新的版本" />
+
+:::tip 提示
+
+FnDepot 设置中的「自动更新」目前不可用，有新版本时需要在「可更新」中手动点击「更新」。
+
+:::
+
+</Method>
+
+<Method id="manual">
+
+### 通过应用中心更新 {#fnos-update-manual}
+
+按设备处理器架构下载更新应用包：
+
+<PackageDownload platform="fnos" />
+
+在应用中心点击「手动安装 → 从电脑上传」选择下载好的文件，并「同意」安全提示即可。fnOS 会自动识别为更新，不要先卸载当前版本。
+
+</Method>

@@ -1,37 +1,72 @@
-# 存储策略对比
+---
+# 对比表格较宽，使用加宽布局（隐藏右侧目录）
+pageType: doc-wide
+outline: false
+---
+
+# 存储源类型对比
 
 ## 功能对比
 
-| 存储类型\功能             | 新建文件夹 | 上传 | 下载 | 限速下载（Pro） | 复制 | 移动 | 重命名文件 | 重命名文件夹 | 删除文件 | 删除文件夹       | 打包下载 |
+<div className="zf-matrix">
+
+| 存储类型                | 新建文件夹 | 上传 | 下载 | 限速下载（Pro） | 复制 | 移动 | 重命名文件 | 重命名文件夹 | 删除文件 | 删除文件夹       | 打包下载 |
 |---------------------|-------|----|----|-----------|----|----|-------|--------|------|-------------|------|
 | 本地存储                | ✅     | ✅  | ✅  | ✅         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
-| 通用 S3               | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| 阿里 OSS              | ✅     | ✅  | ✅  | ✅         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| 腾讯 COS              | ✅     | ✅  | ✅  | ✅         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| 又拍云 USS             | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| 华为云 OBS             | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| 七牛云 KODO            | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| MINIO               | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ❌      | ✅    | ⚠️只允许删除空文件夹 | ✅    |
-| WebDAV              | ✅     | ✅  | ✅  | ✅         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
-| FTP/SFTP            | ✅     | ✅  | ✅  | ✅         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
-| OneDrive/SharePoint | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
-| Google Drive        | ✅     | ✅  | ✅  | ❌         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| FTP / SFTP          | ✅     | ✅  | ✅  | ✅         | ❌  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| SMB                 | ✅     | ✅  | ✅  | ✅         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| WebDAV              | ✅     | ✅  | ✅  | ✅ ¹       | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| 通用 S3               | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 阿里云 OSS             | ✅     | ✅  | ✅  | ✅ ²       | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 腾讯云 COS             | ✅     | ✅  | ✅  | ✅ ²       | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 华为云 OBS             | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 七牛云 KODO            | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| MinIO               | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 多吉云                 | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 雨云 RainS3            | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| 又拍云 USS             | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ⚠️ 仅文件 | ⚠️ 仅文件 | ✅     | ❌      | ✅    | ⚠️ 仅空文件夹 | ✅    |
+| OneDrive / SharePoint | ✅   | ✅  | ✅  | ⚠️ 需开启代理下载 | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| Google Drive        | ✅     | ✅  | ✅  | ✅         | ⚠️ 仅文件 | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| 115 网盘              | ✅     | ✅  | ✅  | ⚠️ 需开启代理下载 | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| 百度网盘                | ✅     | ✅ ³ | ✅  | ✅         | ✅  | ✅  | ✅     | ✅      | ✅    | ✅           | ✅    |
+| [CloudDrive2](/example/clouddrive2) | ✅ | ✅ | ✅ | ✅ ¹ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
+</div>
+
+:::info 关于限速下载
+限速仅对经过 ZFile 服务器的下载流量生效：
+
+- **始终经过 ZFile 服务器的存储源**（本地存储、FTP、SFTP、SMB、WebDAV、Google Drive、百度网盘）：直接在存储源设置的「下载速度限制」中填写即可。配置「下载加速域名」后下载改走加速域名，限速失效。
+- **默认直传的存储源**（对象存储、OneDrive / SharePoint、115 等）：需先在存储源设置中开启「代理下载」，再填写「代理下载速度限制」（开启后流量经 ZFile 服务器中转）。
+- 也可在用户的「存储源权限」中为单个用户单独设置上传 / 下载限速，同样仅对经过 ZFile 服务器的流量生效。
+
+¹ WebDAV 开启「重定向模式」或 CloudDrive2 开启「直连下载（非中转）」后，ZFile 下载限速失效。
+
+² 阿里云 OSS、腾讯云 COS 额外支持「单连接限速」，由云厂商在直传时限速，无需开启代理下载；公共读 Bucket 且配置了 CDN 加速域名时不生效。
+
+³ 百度网盘不支持上传 0 字节空文件。
+:::
 
 ## 流量路径
 
-**<font color="green">直传</font>**：表示不额外经过服务器中转
+- <span className="zf-tag zf-tag--ok">直传</span>：浏览器直接与远程存储服务传输，不占用 ZFile 服务器带宽。
+- <span className="zf-tag zf-tag--relay">中转</span>：流量需经过 ZFile 服务器转发，速度受服务器带宽限制（本地存储由 ZFile 服务器直接读写本机磁盘，同样消耗服务器带宽）。
 
-**<font color="red">中转</font>**：表示额外需要在 ZFile 所在服务器对下载、上传进行中转。
+| 存储类型\功能                     | Web 上传                                  | Web 下载                                  |
+|-----------------------------|-----------------------------------------|-----------------------------------------|
+| 本地存储                        | <span className="zf-tag zf-tag--relay">服务器读写</span> | <span className="zf-tag zf-tag--relay">服务器读写</span> |
+| FTP / SFTP / SMB            | <span className="zf-tag zf-tag--relay">中转</span>             | <span className="zf-tag zf-tag--relay">中转</span>             |
+| WebDAV                      | <span className="zf-tag zf-tag--relay">中转</span>             | <span className="zf-tag zf-tag--relay">中转</span>（开启「重定向模式」后直传） |
+| S3 及其他兼容 S3 的对象存储 ⁴       | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理上传」改为中转） | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理下载」改为中转） |
+| 又拍云                         | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理上传」改为中转） | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理下载」改为中转） |
+| OneDrive / SharePoint（含世纪互联） | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理上传」改为中转） | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理下载」改为中转） |
+| Google Drive                | <span className="zf-tag zf-tag--relay">中转</span>             | <span className="zf-tag zf-tag--relay">中转</span>             |
+| 115 网盘                      | <span className="zf-tag zf-tag--relay">中转</span>             | <span className="zf-tag zf-tag--ok">直传</span>（可开启「代理下载」改为中转） |
+| 百度网盘                        | <span className="zf-tag zf-tag--relay">中转</span>             | <span className="zf-tag zf-tag--relay">中转</span>             |
+| [CloudDrive2](/example/clouddrive2#download) | <span className="zf-tag zf-tag--relay">中转</span> | <span className="zf-tag zf-tag--relay">中转</span>（可开启直连，下载和预览会暴露原始 API 令牌） |
 
-**<font color="#679ddd">同 Web 下载，打包行为在浏览器</font>**：打包下载的实现方式为浏览器依次调用每个文件的普通下载，然后通过浏览器将这些文件合成为一个压缩包。（***使用了 Stream API 来支持此功能，所以需要浏览器支持，目前已知 Chrome 的最新版是支持此功能最完善的，其他浏览器可能使用时会有差异或压根不支持。***）
+⁴ 包括阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 KODO、MinIO、多吉云、雨云 RainS3 等。
 
-| 存储类型\功能               | Web 上传                           | Web 下载                           | 打包下载（Pro）                  |
-| --------------------------- | ---------------------------------- | ---------------------------------- | --------------------------- |
-| 本地存储                    | **<font color="green">直传</font>** | **<font color="green">直传</font>** | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
-| S3 及其他兼容 S3 的对象存储 | **<font color="green">直传</font>** | **<font color="green">直传</font>** | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
-| 又拍云 | **<font color="green">直传</font>** | **<font color="green">直传</font>** | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
-| WebDAV                      | <font color="red">中转</font>      | <font color="red">中转</font>      | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
-| FTP/SFTP              | <font color="red">中转</font>      | <font color="red">中转</font>      | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
-| OneDrive / SharePoint (含世纪互联) | **<font color="green">直传</font>** | **<font color="green">直传</font>** | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
-| Google Drive                | <font color="red">中转</font>      | <font color="red">中转</font>      | <font color="#679ddd">同 Web 下载，打包行为在浏览器</font> |
+:::tip 打包下载（Pro）
+打包下载在浏览器端完成：浏览器依次下载各文件并在本地合成压缩包，流量路径与上表「Web 下载」一致。直传类存储源需配置跨域（CORS），否则打包会失败；S3 及兼容对象存储可在存储源编辑页的「跨域配置」中直接查看并添加推荐规则。
+:::

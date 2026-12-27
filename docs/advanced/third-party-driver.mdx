@@ -1,0 +1,187 @@
+---
+title: 第三方存储驱动 API
+description: ZFile 第三方存储驱动的 QuickJS API、清单格式和开发约束。
+---
+
+# 第三方存储驱动 API
+
+:::info 预览文档（开发中）
+
+第三方存储驱动功能目前在后端开发分支（`feat/quickjs-storage`）演进，**尚未随 5.1.5 正式版发布**。文中涉及的仓库源码与类型定义均以该开发分支合并后为准。
+
+:::
+
+本页是面向插件开发者（及辅助编程 AI）的 API 参考，说明宿主支持的 QuickJS 存储驱动接口版本、清单格式、HTTP 绑定、文件操作和安全约束。普通用户请直接参阅其他功能文档。
+
+## 核心概念速览
+
+在编写插件前，先了解宿主与插件的职责边界：
+
+- **两个文件组成插件**：根目录包含 `plugin.json`（清单：声明驱动信息、后台配置表单、能力列表和 HTTP 服务绑定）和 `index.js`（ES 模块，默认导出实现方法）。
+- **凭据隔离（`bindings`）**：管理员填写的服务地址与密钥由 Java 宿主保管并绑定为 `env.<bindingName>`（如 `env.drive`）。JS 脚本不直接接触真实地址和密钥，只调用 `env.drive.fetch(path, { signal })` 发起同源 GET 请求。
+- **能力声明（`capabilities`）**：基础只读能力为 `list`、`stat`、`download`；如需动态下拉选项或文件重命名，再额外声明 `options`、`rename`。
+
+## 配合 AI 生成驱动
+
+将本页文档（`https://docs.zfile.vip/advanced/third-party-driver`）与目标网盘的官方 API 文档一起提供给 AI，可使用下方提示词。生成代码仍需经人工审查、类型检查和真实账号验证：
+
+```text
+请严格依据 ZFile QuickJS 存储驱动 API 1.0 规范（https://docs.zfile.vip/advanced/third-party-driver）和目标网盘官方 API 文档，生成 plugin.json 和 index.js。
+
+先确认目标 API 的认证方式、目录分页、文件元数据和下载接口。只使用规范中声明的字段、bindings、capabilities、list、stat、download、options、rename、ctx.cache 和错误处理方式；不要虚构宿主 API，不要读取本地文件、执行命令或把凭据放进普通表单字段。
+
+输出前核对清单字段、接口版本、路径转换、分页游标、同名文件、HTTP 状态、空文件、取消信号和密钥绑定。如目标 API 信息不足，先列出缺失项，不要猜测字段名或路径。
+```
+
+## 插件结构与版本
+
+插件源码、类型声明与离线测试位于 ZFile 后端仓库的 `sdk/storage` 目录（合并后可见）：
+
+| 文件 | 用途 |
+| --- | --- |
+| `sdk/storage/example/plugin.json` | 驱动 ID、名称、版本、API 版本、入口、能力、配置表单与服务绑定 |
+| `sdk/storage/example/index.js` | ES 模块，默认导出存储操作实现 |
+| `sdk/storage/index.d.ts` | TypeScript 类型声明，提供编辑器补全与静态检查 |
+
+纯 JS 插件不依赖 TypeScript；若用 TypeScript 开发，发布前需编译为单个 ES 模块。插件分发源码，跨平台通用。
+
+`plugin.json` 用两个字段区分驱动版本与宿主接口版本：
+
+| 字段 | 示例 | 规则 |
+| --- | --- | --- |
+| `version` | `"1.0.0"` | 三段非负整数（主.次.修订），每段最多 9 位、不含多余前导零，更新时按数字比较 |
+| `apiVersion` | `"1.0"` | 宿主接口版本，必须为字符串 `"1.0"`，不接受更高或不同主版本 |
+
+### 自定义 Logo
+
+`plugin.json` 顶层可选 `logo` 字段，传入静态 SVG 源码字符串（最大 16 KiB，计入清单大小；留空则使用默认图标）。需声明 `xmlns`，支持基础图形、路径、渐变与裁剪，颜色用 `fill` / `stroke` 指定；禁止脚本、事件、外部资源、`<style>`、注释、DOCTYPE 或 XML 指令。
+
+```json
+{ "logo": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='#359e46'/></svg>" }
+```
+
+### 配置表单（`fields`）
+
+声明字段时填写原始键名，宿主自动在前端表单与条件引用中加上 `js_` 前缀，脚本通过 `env.<key>` 读取非敏感字段值。
+
+```json
+[
+  { "key": "endpoint", "title": "服务地址", "type": "httpsOrigin", "required": true },
+  { "key": "token", "title": "访问令牌", "type": "password", "required": true },
+  { "key": "basePath", "title": "配置根目录", "type": "path", "default": "/" },
+  { "key": "tenant", "title": "租户", "type": "input", "subGroup": "site" },
+  { "key": "region", "title": "区域", "type": "select", "default": "east",
+    "options": [{ "value": "east", "label": "华东" }, { "value": "west", "label": "西部" }],
+    "optionAllowCreate": true },
+  { "key": "paging", "title": "自定义分页", "type": "switch", "default": false, "group": "advanced" },
+  { "key": "pageSize", "title": "每页条数", "type": "number", "default": 100,
+    "group": "advanced", "condition": "paging==true" },
+  { "key": "note", "title": "备注", "type": "textarea", "description": "仅供当前实例使用" }
+]
+```
+
+字段约束：
+
+- **值类型**：`input`、`textarea`、`select` 传给 JS 为字符串；`number` 为数字；`switch` 为布尔值。
+- **受限类型**：`password` 仅用于 `bearerField` 或 `credentialField`；`httpsOrigin` 仅用于 `originField`；两者均不可设 `default`（登录模式下凭据允许选填，直接令牌模式下必填）。`path` 仅用于 `basePath`，支持目录选择器。
+- **元数据**：支持 `title`、`default`、`required`、`hidden`、`optionAllowCreate`、`order`（整数，默认按声明顺序）、纯文本 `description`，以及 HTTPS `link` / `linkName`。
+- **分组**：`group` 支持 `connection`、`path`、`proxy`、`network`、`advanced`；`subGroup` 对应后端 `StorageParamItem.SUB_GROUP_NAMES` 中的键名。
+- **条件显示（`condition`）**：支持 `==` / `!=`，多项用 `&&` 或 `||`（同一表达式只用一种连接符）。依赖字段隐藏时条件默认不成立，写作 `region?==east` 可忽略隐藏状态。不能引用密钥或形成循环；条件只影响展示和必填校验，已填值保留。
+- **不支持项**：不开放 Java 反射、`optionsClass`、`onlyOverwrite`、`ignoreInput`、Spring 配置占位符及各内置厂商专用授权组件。
+
+### 可选能力与凭据绑定
+
+基础能力为 `list`、`stat`、`download`；如需扩展，在 `capabilities` 中声明并在 `index.js` 实现：
+
+- **固定单选**：`{"type":"select","radio":true,"options":[{"value":"east"},{"value":"west"}]}`，不能与 `optionAllowCreate` 同用。
+- **动态下拉选项（`options`）**：在 `input` 字段声明 `"optionsFrom":["endpoint","token"]` 并启用 `options` 能力。展开时只提交依赖字段，由服务端以独立实例查询，不向脚本暴露密钥或地址。最多返回 4096 个不重复选项；查询失败时允许手动输入。
+- **自定义错误提示**：清单中声明 `"errors":{"NO_ACCESS":"没有目录权限"}`，脚本调用 `throw ctx.error("NO_ACCESS")`。只有清单声明的静态文案会展示给用户，未声明异常不透传。
+- **文件重命名（`rename`）**：需同时声明 `rename` 能力和 `"rename":{"enabledField":"allowRename","label":"修改名称","description":"新的名称将同步到上游服务"}`。对应开关必须是可见、无条件且默认关闭的 `switch`，仅拥有重命名权限的管理员可操作。服务端先以 `stat` 核验文件，再由宿主发起单次同源 JSON POST。
+
+`bindings.drive` 支持简单的 `bearerField`，或互斥的自定义凭据与登录绑定：
+
+```json
+{
+  "originField": "endpoint",
+  "credentialField": "credential",
+  "header": "X-Access",
+  "prefixField": "prefix",
+  "login": {
+    "whenField": "mode",
+    "equals": "account",
+    "path": "/signin",
+    "body": { "login": "account", "password": "credential" },
+    "headers": { "X-Device": "@uuid" },
+    "tokenPointer": "/session/token",
+    "subjectPointer": "/profile/id"
+  }
+}
+```
+
+- `header` 须以 `X-` 开头或为 `Authorization`，携带原始密钥或登录令牌。
+- `prefixField` 可选，须引用以 `/` 开头的路径字段。
+- `login` 可选，满足 `whenField == equals` 时触发。`body` 映射配置字段，`headers` 支持静态 `X-` 头和实例标识 `@uuid`，响应按 JSON Pointer 提取令牌与可选账号标识（后者会替换请求路径中的 `/@subject/`）。令牌仅缓存在当前实例，收到 401 时下次请求自动重登；修改地址或认证配置后需重新输入凭据。
+
+### 导出方法
+
+方法可同步返回结果或返回 Promise，签名统一为 `(input, env, ctx)`：
+
+| 方法 | `input` 字段 | 返回值 |
+| --- | --- | --- |
+| `list` | `path`、`foldersOnly`、`cursor` | `{ entries, nextCursor }`；首页 `cursor` 为 `null`，末页返回 `null` |
+| `stat` | `path` | 单个条目；仅在确认不存在时返回 `null` |
+| `download` | `path` | `{ binding, path }`；由 Java 宿主代理流式传输并处理 Range 请求 |
+| `options` | `field`（无 `js_` 前缀） | `{ label: string, value: string }[]` |
+| `rename` | `path`、`file`、`newName` | `{ binding: "drive", path: "/items/42", json: { name: newName } }` |
+
+说明：`entries[].name` 须为当前目录下的真实文件名；过滤后某页为空目录列表时，只要 `nextCursor` 非空仍需继续翻页（宿主会拒绝循环游标）；查询失败应抛错而非返回空列表，防止将错误缓存为空目录。
+
+扩展示例（`options` 与 `rename`）：
+
+```js
+const driver = {
+  async options({ field }, env, ctx) {
+    if (field !== 'region') return []
+    const response = await env.drive.fetch('/regions', { signal: ctx.signal })
+    if (!response.ok) throw ctx.httpError(response.status)
+    return await response.json()
+  },
+
+  rename({ file, newName }) {
+    if (!file.resourceId) throw new Error('缺少远端文件 ID')
+    return {
+      binding: 'drive',
+      path: '/items/' + encodeURIComponent(file.resourceId),
+      json: { name: newName }
+    }
+  }
+}
+```
+
+### 路径约定
+
+驱动遵循宿主统一的 `StoragePath` 约定（见后端仓库 `design/storage-source.md`）：无论用户以授权根 `/xiaomi` 访问 `/project/a.txt`，还是通过分享根 `/xiaomi/project` 访问 `/a.txt`，插件收到的 `path` 均为 `/xiaomi/project/a.txt`。若配置根 `basePath` 为 `/work`，则统一映射到 `/work/xiaomi/project/a.txt`。身份、分享口令、权限和签名由宿主处理。
+
+### HTTP 绑定与并发限制
+
+- **请求限制**：脚本 `env.<binding>.fetch(path, { signal: ctx.signal })` 仅支持 GET，响应提供 `ok`、`status` 和 `json()`；登录与重命名由宿主代发同源 JSON POST。`path` 必须以单个 `/` 开头。
+- **网络策略**：允许单个 HTTP / HTTPS 服务（含内网地址），但拒绝回环、链路本地、未指定地址和组播，并禁用自动重定向。从 Git 仓库安装插件要求公网 HTTPS。
+- **并发与取消**：同一轮多个 `fetch` 可并发；单个存储源实例最多同时执行 8 个方法调用。请求路径、游标、Promise 和取消信号应保存在局部变量中；修改模块级变量或 `ctx.cache` 前需注意跨 `await` 的状态一致性。上游报错统一用 `throw ctx.httpError(response.status)`。
+
+### 实例缓存（`ctx.cache`）
+
+- `ctx.cache.get(key)`：读取字符串，缺失或过期返回 `null`。
+- `ctx.cache.put(key, value, ttlSeconds)`：`ttlSeconds` 为 `1` 到 `86400` 的整数。
+- `ctx.cache.delete(key)`：删除指定键。
+- 配额：单实例最多 128 条，键最长 256、值最长 4096 个 UTF-16 代码单元。适合缓存远程目录 ID，进程重启或重载实例时会清空，不可存放凭据或持久状态。
+
+## 离线验证
+
+在后端仓库根目录使用 QuickJS（2026-06-04）和 TypeScript（5.9.3）执行离线测试与类型检查：
+
+```sh
+qjs -m sdk/storage/test/archive.mjs
+tsc -p sdk/storage
+```
+
+离线测试脚本通过内存模拟响应验证分页、配置根、查询参数编码、空文件和错误处理。编写 `options` 或 `rename` 的离线模拟数据时，需在测试数据中按顺序提供对应数组响应（`options` 附带根级 `field`，`rename` 附带 `file` 和 `newName`）；本地试运行模式只展示写入目标并隐藏查询参数，不会发起真实写入请求。

@@ -1,0 +1,128 @@
+.rp-doc .zf-article-title {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 20px;
+}
+.rp-doc.rspress-doc .zf-article-title > h1 { margin: 0; min-width: 0; }
+.zf-ai-menu { position: relative; margin-left: auto; flex: none; }
+.zf-ai-task { margin: 14px 0; }
+.rp-doc .zf-ai-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  color: var(--rp-c-text-1);
+  background: var(--rp-c-bg);
+  cursor: pointer;
+}
+.zf-ai-trigger svg:first-child { color: var(--rp-c-brand); }
+.rp-doc .zf-ai-task .zf-ai-trigger { background: var(--rp-c-brand-tint); color: var(--rp-c-brand-dark); border-color: transparent; }
+.rp-doc .zf-ai-trigger:is(:hover,[aria-expanded=true]), .rp-doc .zf-ai-task .zf-ai-trigger:hover {
+  background: var(--rp-c-brand-tint);
+  border-color: var(--rp-c-brand);
+}
+.zf-ai-options, .zf-ai-status:not(:empty) {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 30;
+  min-width: 196px;
+  background: var(--rp-c-bg);
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 12px;
+  box-shadow: 0 10px 32px #0002;
+  padding: 6px;
+  color: var(--rp-c-text-1);
+  font-size: 14px;
+}
+.rp-doc .zf-ai-options :is(button,a), .zf-ai-status:not(:empty) {
+  display: block;
+  text-align: left;
+  white-space: nowrap;
+  width: 100%;
+  padding: 9px 12px;
+  line-height: 22px;
+  border-radius: 7px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.rp-doc .zf-ai-options :is(button,a):hover { color: var(--rp-c-brand); background: var(--rp-c-brand-tint); }
+.zf-ai-status:not(:empty) { width: max-content; cursor: default; }
+.zf-ai-preview {
+  position: fixed;
+  margin: auto;
+  width: min(680px, 94vw);
+  max-height: 92dvh;
+  border: 0;
+  border-radius: 16px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  padding: 0;
+  box-shadow: 0 16px 70px #0004;
+}
+.zf-ai-preview::backdrop { background: rgb(10 20 35 / 50%); }
+.zf-ai-preview > div { padding: clamp(16px, 4vw, 24px); }
+.zf-ai-preview :is(header, footer) { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.zf-ai-preview header { font-size: 18px; }
+.zf-ai-preview header button { font-size: 24px; width: 32px; line-height: 32px; cursor: pointer; }
+.zf-ai-preview p, .zf-ai-preview footer span { margin: 10px 0; color: var(--rp-c-text-2); font-size: 14px; line-height: 1.6; }
+.zf-ai-preview textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: min(46dvh, 420px);
+  resize: vertical;
+  color: inherit;
+  background: var(--rp-c-bg-soft);
+  padding: 12px;
+  font-size: 15px;
+  line-height: 1.65;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+.zf-ai-preview footer button { flex: none; padding: 8px 18px; border-radius: 8px; cursor: pointer; color: var(--rp-c-bg); background: var(--rp-c-brand); font-size: 14px; }
+.rp-doc :is(.zf-ai-trigger, .zf-ai-options > *, .zf-ai-preview :is(button,textarea)):focus-visible { outline: 2px solid var(--rp-c-brand); outline-offset: 2px; }
+.zf-interactive-body > .zf-ai-task { margin: 0; }
+.zf-diagnosis .zf-inline-field :is(input,select) { flex: 1; min-width: 0; width: 100%; }
+.zf-diagnosis select {
+  color: var(--rp-c-text-1);
+  background-color: var(--rp-c-bg);
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 8px;
+  padding: 7px;
+}
+.zf-ai-mode { display: flex; flex-wrap: wrap; gap: 6px; }
+.zf-ai-mode button {
+  padding: 7px 12px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.zf-ai-mode button[aria-pressed=true] {
+  color: var(--rp-c-brand-dark);
+  border-color: var(--rp-c-brand);
+  background: var(--rp-c-brand-tint);
+}
+.rp-doc .zf-ai-options button, .zf-ai-preview header button, .zf-ai-mode button[aria-pressed=false] {
+  background: transparent;
+  color: inherit;
+}
+.zf-ai-preview header button { border-radius: 8px; }
+.zf-ai-preview header button:hover, .zf-ai-mode button[aria-pressed=false]:hover { background: var(--rp-c-brand-tint); }
+.zf-diagnosis .zf-inline-field :is(input,select) { min-height: 38px; padding: 6px 9px; }
+@media (max-width: 540px) {
+  .zf-ai-mode { display: grid; grid-template-columns: 1fr 1fr; }
+  .zf-ai-mode button { padding-inline: 4px; font-size: 13px; }
+  .zf-ai-preview textarea { font-size: 16px; }
+}

@@ -1,0 +1,317 @@
+@import "./assistant.css";
+@import "./start.css";
+@import "./wizard.css";
+@import "./docker-settings.css";
+@import "./components.css";
+
+html:root {
+  --rp-font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --rp-c-brand: #2164da;
+  --rp-c-brand-light: #4f86f7;
+  --rp-c-brand-lighter: #c9dafd;
+  --rp-c-brand-dark: #1856c7;
+  --rp-c-brand-darker: #1846ad;
+  --rp-c-brand-tint: rgba(43, 107, 243, .075);
+
+  --zf-warning-bg: #fff8e6;
+  --zf-danger: #e5484d;
+  --zf-ok: #1a7f37;
+  --zf-ok-bg: #e6f4ea;
+  --zf-relay: #b54708;
+  --zf-relay-bg: #fff1e5;
+
+  --rp-container-info-border: rgba(33, 100, 218, 0.18);
+  --rp-container-info-text: #274c8e;
+  --rp-container-info-bg: rgba(33, 100, 218, 0.04);
+  --rp-container-info-code-bg: rgba(33, 100, 218, 0.08);
+}
+html.rp-dark {
+  --rp-c-brand: #89b8ff;
+  --rp-c-brand-dark: #a2caff;
+  --rp-c-brand-light: #659cff;
+  --rp-c-brand-tint: rgba(75, 140, 255, .14);
+  --zf-warning-bg: rgba(255, 196, 0, 0.12);
+  --zf-ok: #4ac26b;
+  --zf-ok-bg: rgba(74, 194, 107, 0.14);
+  --zf-relay: #f5a35c;
+  --zf-relay-bg: rgba(245, 163, 92, 0.14);
+
+  --rp-container-info-border: rgba(137, 184, 255, 0.22);
+  --rp-container-info-text: #9ec0f5;
+  --rp-container-info-bg: rgba(137, 184, 255, 0.07);
+  --rp-container-info-code-bg: rgba(137, 184, 255, 0.13);
+}
+
+/* ---------- 教程截图 <Shot> ---------- */
+.zf-shot {
+  margin: 0.5rem 0 1rem;
+}
+.zf-shot img {
+  display: block;
+  max-width: 100%;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 8px;
+}
+.zf-shot figcaption {
+  margin-top: 0.35rem;
+  font-size: 0.85em;
+  color: var(--rp-c-text-2);
+}
+
+/* ---------- 存储源对比：直传 / 中转标签 ---------- */
+.zf-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.6rem;
+  white-space: nowrap;
+}
+.zf-tag--ok { color: var(--zf-ok); background: var(--zf-ok-bg); }
+.zf-tag--relay { color: var(--zf-relay); background: var(--zf-relay-bg); }
+
+/* 宽对比矩阵：取消 Rspress 默认的单元格最小宽度，居中对齐 */
+.rp-doc .zf-matrix :is(th, td) {
+  min-width: 0;
+  padding: 0.5rem 0.45rem;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+}
+.rp-doc .zf-matrix {
+  overflow-x: auto;   /* 窄屏时横向滚动，不挤压表头 */
+}
+.rp-doc .zf-matrix :is(th, td):first-child {
+  /* 首列（存储源名称）需要时可以换行，其余列保持不换行 */
+  text-align: left;
+  white-space: normal;
+  min-width: 5.5rem;
+}
+
+/* 迁移自 Docusaurus 的图片宽度类 */
+.rp-doc .zf-img-sm { max-width: min(100%, 480px); }
+.rp-doc .zf-img-md { max-width: min(100%, 640px); }
+.rp-doc .zf-img-lg { max-width: min(100%, 760px); }
+/* 更新日志中的版本分隔线 */
+.rp-doc .divider { height: 1px; margin: 2rem 0; background: var(--rp-c-divider-light); }
+
+/* ---------- 存储源示例总览 ---------- */
+.zf-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 212px), 1fr));
+  gap: 12px;
+}
+.rp-doc img.zf-storage-icon {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin: 0;
+  object-fit: contain;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color-scheme: light;
+}
+html.rp-dark .rp-doc img.zf-storage-icon { color-scheme: dark; }
+.rp-doc h1:has(.zf-storage-icon) { text-wrap: balance; }
+.rp-doc h1 img.zf-storage-icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: .35em;
+  vertical-align: -.16em;
+}
+.rp-doc img.zf-storage-icon[src$="storage-minio.svg"] { width: 45px; }
+.rp-doc h1 img.zf-storage-icon[src$="storage-minio.svg"] { width: 1.77em; }
+.rp-doc a.zf-card {
+  text-wrap: balance;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 10px;
+  color: var(--rp-c-text-1);
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.rp-doc a.zf-card:hover {
+  border-color: var(--rp-c-brand);
+  box-shadow: 0 4px 16px rgba(43, 107, 243, 0.12);
+  text-decoration: none;
+}
+
+/* ---------- 配置路径表（ConfigPathTable）：路径较长，允许在任意位置折行 ---------- */
+.rp-doc .zf-path-table {
+  overflow-x: auto;
+}
+.rp-doc .zf-path-table :is(th, td) {
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  vertical-align: top;
+}
+.rp-doc .zf-path-table td:first-child {
+  min-width: 6.5rem;
+}
+.rp-doc .zf-path-table code {
+  white-space: normal;
+  word-break: break-all;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 1280px) {
+  html:root {
+    --zf-shell-max: 1510px;
+    --zf-shell-edge: max(calc((100vw - var(--zf-shell-max)) / 2), 20px);
+    --rp-sidebar-width: 236px;
+    --rp-outline-width: 206px;
+    --rp-content-max-width: 1080px;
+    --rp-content-padding-x: clamp(24px, 2.5vw, 40px);
+    --rp-content-padding-y: 36px;
+    --rp-sidebar-margin-left: calc(var(--zf-shell-edge) - 12px);
+    --rp-outline-margin-right: var(--zf-shell-edge);
+  }
+  html .rp-nav {
+    --rp-nav-padding-x: var(--zf-shell-edge);
+    padding-inline: var(--rp-nav-padding-x);
+  }
+  html .rp-doc-layout__sidebar {
+    margin-left: var(--rp-sidebar-margin-left);
+    padding-left: 0;
+    padding-right: 14px;
+  }
+  html .rp-doc-layout__doc {
+    margin-inline: auto;
+  }
+  html .rp-doc-layout__outline,
+  html .rp-doc-layout__outline-placeholder {
+    margin-right: var(--rp-outline-margin-right);
+    flex-shrink: 0;
+    scrollbar-gutter: auto;
+  }
+  html .rp-outline {
+    width: 100%;
+    margin-right: 0;
+    padding-right: 0;
+  }
+  html .rp-outline__title,
+  html .rp-outline__toc,
+  html .rp-outline__bottom {
+    padding-right: 0;
+  }
+  html .rp-outline__divider {
+    margin-right: 0;
+  }
+}
+@media (max-width: 700px) {
+  html:root { --rp-content-padding-x: 18px; --rp-content-padding-y: 22px; }
+}
+.rp-doc :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--rp-c-brand);
+  outline-offset: 3px;
+}
+.rp-doc figure img, .rp-doc p img { height: auto; }
+.rp-doc details summary { cursor: pointer; }
+
+html .rp-sidebar-item[href="/config/docker-folders"] {
+  padding-right: 6px;
+  letter-spacing: -0.4px;
+  text-wrap: balance;
+}
+
+.rp-doc .zf-article-title h1 { text-wrap: balance; }
+.rp-doc > h2 { margin-block-start: 2.1rem; }
+
+@media (max-width: 700px) {
+  .rp-doc.rspress-doc .zf-article-title h1 { font-size: 1.55rem; line-height: 1.4; }
+  .rp-doc.rspress-doc > h2 { font-size: 1.25rem; margin-top: 28px; }
+  .rp-doc.rspress-doc > h3 { font-size: 1.125rem; margin-top: 22px; }
+}
+
+html:root:not(.rp-dark) { --shiki-token-comment: #596578; }
+html.rp-dark { --shiki-token-comment: #adb8c8; }
+html .rp-prev-next-page__item__desc, html .rp-search-button__hotkey { color: var(--rp-c-text-2); }
+html .rp-search-button {
+  min-width: 196px;
+  gap: 14px;
+  padding: 0 12px;
+}
+html .rp-search-button__hotkey {
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid var(--rp-c-divider-light);
+  background-color: var(--rp-c-bg);
+  letter-spacing: 0.02em;
+}
+html .rp-callout--info :not(pre) > code {
+  color: var(--rp-c-text-1);
+}
+.rp-doc.rspress-doc > h2:first-of-type::before { display: none; }
+.rp-doc.rspress-doc > h2 { padding-top: 0; }
+
+.zf-shot-open {
+  display: block;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: zoom-in;
+  max-width: 100%;
+}
+body:has(.zf-shot-dialog[open]) { overflow: hidden; }
+.zf-shot-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  max-width: 96vw;
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+}
+.zf-shot-dialog::backdrop { background: rgb(5 12 24 / 65%); }
+.zf-shot-dialog header {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: min(100%, 96vw);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--rp-c-bg);
+  padding: 0 14px;
+  font-size: 15px;
+  z-index: 1;
+}
+.zf-shot-dialog button {
+  background: transparent;
+  border: none;
+  color: inherit;
+  min-height: 44px;
+  cursor: pointer;
+}
+.rp-doc .zf-shot-dialog img { max-width: none; width: auto; border: 0; border-radius: 0; }
+
+@media (max-width: 700px) {
+  .rp-doc .zf-path-table :is(table, tbody, tr, td) { display: block; width: 100%; border: none; }
+  .rp-doc .zf-path-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rp-doc .zf-path-table tr { padding: 12px 0; border-bottom: 1px solid var(--rp-c-divider-light); }
+  .rp-doc .zf-path-table td { padding: 4px 0; background: transparent; }
+  .rp-doc .zf-path-table td[data-label] { display: grid; grid-template-columns: 84px minmax(0,1fr); gap: 8px; }
+  .rp-doc .zf-path-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 14px;
+    color: var(--rp-c-text-2);
+  }
+  .rp-doc .zf-path-table td code { font-size: 14px; padding: 2px 4px; }
+}

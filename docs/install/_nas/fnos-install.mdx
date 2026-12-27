@@ -1,0 +1,150 @@
+import Shot from '@site/component/doc/Shot';
+import PackageDownload from '@site/component/doc/PackageDownload';
+import { Steps } from '@rspress/core/theme';
+import { Method, UpdateGuideLink } from '@site/component/install-wizard/Choices';
+
+适用于 fnOS 1.2.0 及以上。首次安装可直接上传应用包，已使用 FnDepot 的用户可添加应用源。
+
+<Method id="manual">
+
+### 手动安装应用包 {#fnos-manual}
+
+<Steps>
+
+#### 下载安装包 {#fnos-download}
+
+按设备处理器架构下载应用包：
+
+<PackageDownload platform="fnos" />
+
+#### 上传应用包 {#fnos-manual-install}
+
+用管理员账号登录 fnOS（默认端口 `5666`），点击桌面上的「应用中心」，再点击左下角的「手动安装」。
+
+<Shot src="/img/2026/10/25/nas-fnos/install-03-manual-install.png" alt="应用中心左下角的手动安装入口" />
+
+选择应用要安装到的存储空间，点击「从电脑上传」，选择下载好的 `.fpk` 文件。
+
+<Shot src="/img/2026/10/25/nas-fnos/install-04-upload.png" alt="选择存储空间并上传 fpk 应用包" />
+
+#### 确认安全提示 {#fnos-agree}
+
+确认文件来自 ZFile 下载站，再点击「同意」。
+
+#### 打开 ZFile {#fnos-open}
+
+在应用中心「已安装」中找到 ZFile Pro，点击「打开」；也可以点击桌面上的 ZFile Pro 图标，或直接访问 `http://飞牛IP:8899`。然后按 [初始化 ZFile](#fnos-init) 完成设置。
+
+<Shot src="/img/2026/10/25/nas-fnos/install-07-open.png" alt="从已安装应用中打开 ZFile Pro" />
+
+</Steps>
+
+</Method>
+
+<Method id="fndepot">
+
+### 添加 FnDepot 应用源 {#fnos-fndepot}
+
+FnDepot 是社区维护的第三方商店，需要 fnOS 1.2.0401 或更高版本。以下操作以 FnDepot 0.4.6 为例。
+
+<Steps>
+
+#### 安装 FnDepot {#fnos-install-fndepot}
+
+已经安装可跳过此步。从 [FnDepot 发布页](https://github.com/EWEDLCM/FnDepot/releases) 下载 `fndepot.v<版本号>.fpk`。在「应用中心 → 手动安装」中选择存储空间，从电脑上传文件。
+
+#### 添加 ZFile 应用源 {#fnos-add-fndepot-source}
+
+点击桌面上的「FnDepot商店」，首次打开会显示使用须知，阅读后点击「我已阅读并同意」。
+
+点击左侧的「外部源管理」，再点击「添加源」。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-03-sources.png" alt="FnDepot 左侧的外部源管理" />
+
+「源地址」填写 `https://c.jun6.net/nas/fnos/fnpack.json`，点击「保存」。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-05-fill.png" alt="在添加源窗口粘贴 ZFile 源地址" />
+
+列表中出现该源且状态为「成功」即添加完成。
+
+#### 安装 ZFile Pro {#fnos-install-from-fndepot}
+
+点击左侧的「应用仓库」，来源选择「外部来源」，点击 ZFile Pro 的「下载」。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-08-download.png" alt="在外部来源找到 ZFile Pro 并下载" />
+
+下载并校验完成后按钮变为「安装」，点击「安装」，选择安装位置后点击「下一步」，安装约需半分钟。
+
+<Shot src="/img/2026/11/09/nas-fnos/source-10-volume.png" alt="为 ZFile Pro 选择安装位置" />
+
+看到「已安装」后，从桌面打开 ZFile Pro，或访问 `http://飞牛IP:8899`。
+
+</Steps>
+
+</Method>
+
+### 初始化 ZFile {#fnos-init}
+
+首次打开会进入 ZFile 初始化页面，填写站点名称和管理员账号密码后点击「开始安装」。
+
+### 让 ZFile 访问 NAS 文件夹 {#fnos-folder-access}
+
+ZFile 以应用账号 `zfilepro` 运行，默认无权读写「我的文件」「团队文件」等文件夹。要把这些文件夹添加为本地存储源，需先在应用设置中授权。
+
+<Steps>
+
+#### 授权文件夹 {#fnos-grant}
+
+在应用中心「已安装」中点击 ZFile Pro，进入应用详情，点击「应用设置」。
+
+<Shot src="/img/2026/10/25/nas-fnos/storage-02-app-settings.png" alt="打开 ZFile Pro 的应用设置" />
+
+切换到「访问权限」选项卡，点击「添加」，选择要给 ZFile 使用的文件夹（示例为「我的文件」下的 `资料`），点击「选择」。
+
+<Shot src="/img/2026/10/25/nas-fnos/storage-05-select.png" alt="选择需要授权的文件夹" />
+
+授权立即生效。权限默认为「读写」，只需浏览和下载时可改为「只读」。点击路径右侧的图标复制该文件夹的实际路径，下一步要用到。
+
+<Shot src="/img/2026/10/25/nas-fnos/storage-06-copy-path.png" alt="复制已授权文件夹的真实路径" />
+
+#### 在 ZFile 中添加本地存储源 {#fnos-add-storage}
+
+登录 ZFile 管理后台，进入「存储源管理」，点击「添加存储源」。
+
+填写存储源名称，存储策略选择「本地存储」，点击「下一步」。
+
+「文件路径」粘贴上一步复制的路径，例如 `/vol1/1000/资料`。可点击「测试连接」检查路径是否可访问。
+
+<Shot src="/img/2026/10/25/nas-fnos/storage-12-path.png" alt="将实际路径填入 ZFile 的文件路径" />
+
+点击「下一步」后点击「保存设置」。
+
+回到 ZFile 首页即可浏览该文件夹，通过 ZFile 上传的文件在 fnOS 文件管理中可正常访问。
+
+</Steps>
+
+### 常见问题 {#fnos-faq}
+
+#### 如何升级？ {#fnos-upgrade}
+
+<UpdateGuideLink platform="fnos" />
+
+#### 数据和配置保存在哪里？ {#fnos-data}
+
+| 内容 | 路径 |
+|---|---|
+| 配置文件 | `/vol<编号>/@appconf/im.zhaojun.zfilepro/application.properties` |
+| 数据库 | `/vol<编号>/@appdata/im.zhaojun.zfilepro/db/` |
+| 运行日志 | `/vol<编号>/@appdata/im.zhaojun.zfilepro/logs/` |
+
+`<编号>` 为安装应用时选择的存储空间编号。修改配置文件后，在应用中心停用再启用 ZFile Pro 使其生效。
+
+#### 启动失败怎么办？ {#fnos-start-fail}
+
+应用中心会提示失败原因。通过 SSH 登录飞牛后，查看上表中运行日志目录下的 `console.log` 获取详细日志。若提示端口 `8899` 已被占用，请先停用占用该端口的程序。
+
+#### 如何卸载？ {#fnos-uninstall}
+
+在应用中心「已安装」中点击 ZFile Pro 进入应用详情，点击「打开」右侧的下拉按钮，选择「卸载」并确认。
+
+卸载会保留数据库、配置和日志（位于 `/vol<编号>/@appdata/im.zhaojun.zfilepro` 和 `/vol<编号>/@appconf/im.zhaojun.zfilepro`），重新安装时会沿用。

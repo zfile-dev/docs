@@ -1,20 +1,12 @@
-# Debug 模式
+# Debug 模式（旧版本）
 
-:::warning 仅用于旧版本救援
-5.0.0 及以上版本请优先使用本机 [`reset-admin` 救援命令](/question/reset-password)。Debug 模式会开放网页重置入口，不适合长期启用。
-:::
+**ZFile 5.0.0 及以上请用本机 [reset-admin 命令](/question/reset-password)。** 这些版本已经移除网页重置密码入口，修改 `zfile.debug` 不会生效。
 
-旧版本忘记密码后，可修改配置文件开启 `debug` 模式，重启后在 ZFile 首页点击重置密码按钮，或访问 `http(s)://ip:port/api/site/reset-password`，将用户名重置为 `admin`、密码重置为 `123456`。
+## 旧版本忘记管理员密码 {#legacy}
 
-配置文件路径参考左侧的：**`参数配置 -> 配置文件路径（必看）`**，修改内容如下：
+只在仍支持 Debug 模式的旧版本上使用。操作前先关闭公网访问，并确保只有你能连接 ZFile。开启此模式后，任何能访问站点的人都可能重置管理员密码。
 
-```properties showLineNumbers
-# 默认为 false, 修改为 true 即可开启 debug 模式
-zfile.debug=true
-```
-
-:::caution 提示
-
-注意：重置完密码，请及时修改配置文件中的 `debug` 为 `false`，并重启服务，否则任何人访问你的网盘都可以重置密码！
-
-:::
+1. 在[配置文件](/config/config-path)中设置 `zfile.debug=true` 并重启 ZFile。
+2. 在本机打开 ZFile，点击首页的重置密码按钮。也可以在站点地址后加 `/api/site/reset-password` 打开重置入口。
+3. 将配置改回 `zfile.debug=false` 并重启。确认网页重置入口已关闭。
+4. 用重置后的用户名 `admin` 和临时密码 `123456` 登录，立即改成强密码，最后再恢复外部访问。

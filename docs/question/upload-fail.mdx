@@ -1,28 +1,41 @@
 # 上传失败怎么办？
 
-## 上传超过 50M 的文件失败
+## 遇到 413 Request Entity Too Large {#too-large}
 
-上传时提示 `413 Request Entity Too Large`，这是因为上传的文件超过了服务器的限制，需要修改服务器的配置。
+上传到本地存储或通过 ZFile 代理上传时，浏览器会把大文件按分片发送，默认每片 **40 MB**（可在后台「上传设置 → 本地存储与代理上传」查看）。反向代理、CDN 等每一层允许的请求体大小都必须大于该分片大小，否则会返回 `413`。
 
-### 宝塔
+![ZFile 的每片大小、单文件上限和缓存存储路径](/img/install/upload-settings.webp)
 
-宝塔 `nginx` 默认只支持上传最大 `50MB` 的文件，可去以下页面进行设置:
+- **小文件正常，大文件报 413**：调大反向代理的单次请求上限（例如改为 `100m`）；若无法修改代理（如受 CDN 限制），则调小 ZFile 的「每片大小」（例如代理限 20 MB 时改为 16 MB）。
+- **超过 10 GB 才失败**：检查同一页面的「单文件上限」（默认 `10240 MB`），同时确认目标存储的单文件限制与剩余空间。
+- **上传中断、临时盘写满**：检查「缓存存储路径」的可用空间和写权限。Docker 默认使用 `/tmp/tus`，建议[将该目录挂载到宿主机](/config/config-path#docker)。
 
-<img src="/img/2022/08/16/uxPAXY.png"/>
-<img src="/img/2022/08/16/Jx2P2s.png"/>
+下方示例将代理上限调至 50 MB 或 100 MB（均大于默认的 40 MB 分片）。如有多层代理或 CDN，请逐层放宽。
 
-### 1panel
+### 宝塔 {#baota}
 
-<img src="/img/2024/10/22/1panel.png"/>
+打开「网站 → 反向代理」，点击上方「Nginx → 性能调整」，修改 `client_max_body_size`（单位 MB）并保存。
 
-### Nginx Proxy Manager
+<img src="/img/install/baota/upload-limit.webp" alt="宝塔 Nginx 性能调整中的最大上传文件设置" width="610" />
 
-编辑你的网站，在下图位置填写：
+### 1Panel {#onepanel}
 
+打开「网站 → 网站」，点击 OpenResty 旁的「设置 → 性能调整」，修改 `client_max_body_size` 并保存。
+
+![1Panel 的 OpenResty 设置与最大上传文件字段](/img/install/onepanel/upload-limit.webp)
+
+以上面板入口修改的是全局上限；如只想放宽 ZFile 单个站点，可在该网站的自定义配置中单独设置。
+
+### Nginx {#nginx}
+
+在站点的 `server` 或 `location` 块中设置请求体上限（已有同名指令时修改原值），检查语法后重载 Nginx：
+
+```nginx
+client_max_body_size 100m;
 ```
-client_max_body_size 0;
-```
 
-表示无上传大小限制，也可以配置为限制指定大小，如： `client_max_body_size 1024m;`
+完整反代配置见 [Nginx 反向代理](/question/nginx-proxy-config)。
 
-<img src="/img/2025/4/13/nginx-proxy-manager-upload-size-config.png"/>
+### Nginx Proxy Manager {#npm}
+
+编辑 ZFile 对应的 Proxy Host，在「Advanced」中填入 `client_max_body_size 100m;` 并保存（已存在时直接修改原值）。

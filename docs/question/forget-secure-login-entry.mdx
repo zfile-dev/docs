@@ -1,10 +1,28 @@
+import ConfigPathTable from '@site/component/ConfigPathTable';
+import DeployCommand from '@site/component/doc/DeployCommand';
+
 # 忘记登录安全入口怎么办？
 
-可在服务启动日志中查看登录安全入口地址，日志示例：
+ZFile 启动时会在日志中打印当前的登录路径，格式如下：
 
 ```
-2025-11-02 09:43:54.126  INFO 87158 ---[           main] i.z.z.m.user.controller.UserController   73     : 注册安全登录入口成功，当前登录路径为: /login
+注册安全登录入口成功，当前登录路径为: /login/abc123
 ```
 
+设置安全入口后，完整登录地址为 `https://<你的域名>/login/<入口>`；日志显示 `/login` 表示未设置安全入口。
 
-[如何查看/下载日志？](/question/download-log)
+## 查找日志
+
+日志轮转后较早的启动记录可能已被归档，查不到时**先重启 ZFile**，再按部署方式执行对应命令：
+
+<DeployCommand mode="login-entry" />
+
+修改过 `zfile.log.path` 或安装数据目录的，请替换为实际日志路径。默认位置如下：
+
+<ConfigPathTable columns={['logs']} />
+
+:::tip 提示
+
+[重置管理员密码](/question/reset-password)不会清除安全登录入口，仍需通过日志找回登录路径。
+
+:::

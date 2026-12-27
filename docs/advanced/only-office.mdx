@@ -1,94 +1,136 @@
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
+import { Tabs, Tab } from '@rspress/core/theme';
 
 # 自建 OnlyOffice {#only-office}
 
-本文参考官方文档，更多信息请查阅：https://api.onlyoffice.com/editors/basic
+ZFile 使用 OnlyOffice 在线预览和编辑 Word、Excel、PPT 等 Office 文档。
 
-## Docker & Docker Compose 部署
+<img className="zf-img-lg" src='/img/2026/11/11/office-preview.webp'/>
+
+ZFile 默认填写公网服务 `https://office.zfile.vip`，该服务仅支持只读预览，且只能访问公网可达的 ZFile 和文件地址。如果 ZFile 或存储源位于内网/受限网络，或者需要在线编辑，请按本文自建 OnlyOffice。更多参数见 [OnlyOffice 官方文档](https://api.onlyoffice.com/editors/basic)。
+
+## Docker 部署 {#deploy}
 
 <Tabs>
-<TabItem value="docker" label="Docker">
+<Tab label="Docker">
 
-下方高亮部分，可自定义端口和数据目录：
+按需修改映射端口（左侧 `8081`）和数据持久化目录：
 
-- 端口号：第 2 行**冒号**左侧的 `8081` 表示对外暴露的端口号，如其他程序占用，则请修改为其他端口号。
-- 数据目录：第 3-6 行表示数据文件映射到宿主机目录，如看不懂或不需要，可删除 3-6 行。
-
-```bash showLineNumbers {2-6}
+```bash lineNumbers {2-6}
 docker run -d --restart=always --name onlyoffice \
-    -p 8081:80 \
-    -v /app/onlyoffice/DocumentServer/logs:/var/log/onlyoffice \
-    -v /app/onlyoffice/DocumentServer/data:/var/www/onlyoffice/Data \
-    -v /app/onlyoffice/DocumentServer/lib:/var/lib/onlyoffice \
-    -v /app/onlyoffice/DocumentServer/db:/var/lib/postgresql \
-    onlyoffice/documentserver:latest
+  -p 8081:80 \
+  -v /app/onlyoffice/DocumentServer/logs:/var/log/onlyoffice \
+  -v /app/onlyoffice/DocumentServer/data:/var/www/onlyoffice/Data \
+  -v /app/onlyoffice/DocumentServer/lib:/var/lib/onlyoffice \
+  -v /app/onlyoffice/DocumentServer/db:/var/lib/postgresql \
+  onlyoffice/documentserver:latest
 ```
 
+</Tab>
+<Tab label="Docker Compose">
 
-</TabItem>
-<TabItem value="docker-compose" label="Docker-Compose">
+保存为 `compose.yaml` 后执行 `docker compose up -d`（按需调整左侧端口 `8081` 和挂载目录）：
 
-下方高亮部分，可自定义端口和数据目录：
-
-- 端口号：第 8 行**冒号**左侧的 `8081` 表示对外暴露的端口号，如其他程序占用，则请修改为其他端口号。
-- 数据目录：第 10-13 行表示数据文件映射到宿主机目录，如看不懂或不需要，可删除 10-13 行。
-
-```yaml showLineNumbers {8,10-13}
-version: '3'
+```yaml lineNumbers {7,9-12}
 services:
   onlyoffice:
     container_name: onlyoffice
     image: onlyoffice/documentserver:latest
     restart: always
     ports:
-     - "8081:80"
+      - "8081:80"
     volumes:
-     - '$PWD/logs:/var/log/onlyoffice'
-     - '$PWD/data:/var/www/onlyoffice/Data'
-     - '$PWD/lib:/var/lib/onlyoffice'
-     - '$PWD/db:/var/lib/postgresql'
+      - ./logs:/var/log/onlyoffice
+      - ./data:/var/www/onlyoffice/Data
+      - ./lib:/var/lib/onlyoffice
+      - ./db:/var/lib/postgresql
 ```
 
-</TabItem>
+</Tab>
 </Tabs>
+
+## 验证部署结果 {#verify}
+
+首次启动通常需要 1–2 分钟。访问 `http://服务器IP:8081`，看到 OnlyOffice 欢迎页即部署成功：
+
+<img className="zf-img-lg" src='/img/2022/11/06/only-office-index.png'/>
 
 ## 查看 JWT 密钥 {#only-office-secret}
 
-打开 OnlyOffice 页面，有提示执行指定命令来查看 JWT 密钥：
+OnlyOffice 7.2 起默认开启 JWT 校验并自动生成随机密钥。Docker 部署可执行以下命令查看（将 `onlyoffice` 替换为实际容器名）：
 
-<img className={'sm:w-3/4'} src='/img/2025/4/9/onlyoffice-jwt.png'/>
+```bash
+docker exec onlyoffice /var/www/onlyoffice/documentserver/npm/json -f /etc/onlyoffice/documentserver/local.json 'services.CoAuthoring.secret.session.string'
+```
 
-> 如果你不是 Docker 安装的，请参考 OnlyOffice 官方文档来查看 JWT 密钥。
+非 Docker 部署请按 OnlyOffice 官方文档查看 `local.json` 中的对应字段。
 
-## 反向代理 - WebSocket 支持
-如使用 **Nginx** 或其他诸如**宝塔使用了 Nginx 的工具**进行了**反向代理**，则需要额外增加 Nginx 配置来支持 WebSocket:
+## 反向代理配置 {#reverse-proxy}
 
-```properties showLineNumbers
+通过 Nginx、宝塔或 1Panel 反向代理 OnlyOffice 时，需要开启 WebSocket 转发，否则编辑器会持续空白或反复断开。在对应网站的反代配置中添加以下请求头（使用 HTTPS 时保留最后一行）：
+
+```nginx lineNumbers
 proxy_http_version 1.1;
 proxy_set_header Upgrade $http_upgrade;
 proxy_set_header Connection "upgrade";
-```
-
-以宝塔为例，可在**反向代理**中添加如下配置：
-
-<img className={'sm:w-2/3'} src='/img/2022/11/05/L7gj2h.png'/>
-
-## 反向代理 - HTTPS 额外配置
-如果使用了 HTTPS，则还需要增加配置：
-
-```properties showLineNumbers
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
 
-图略，参考上图宝塔设置。
+:::tip 提示
 
-## 验证部署结果
+ZFile 使用 HTTPS 访问时，OnlyOffice 也必须通过 HTTPS 访问，否则浏览器会拦截混合内容。
 
-然后访问：`http://你的域名或IP:端口号` 即可，如果访问后显示以下样式则表示成功：
+:::
 
-<img className={'sm:w-3/4'} src='/img/2022/11/06/only-office-index.png'/>
+## 配置到 ZFile 中 {#config}
 
-## 配置到 ZFile 中
+进入管理后台「显示设置 → 预览服务」，找到「OnlyOffice」：
 
-<img className={'sm:w-3/4'} src='/img/2022/11/06/only-office-to-zfile.png'/>
+| 设置项 | 说明 |
+|---|---|
+| 服务地址 | 浏览器能访问的 OnlyOffice 地址（如 `https://office.example.com`），支持根路径或反代子路径，留空即关闭。 |
+| 安全密钥（JWT Secret） | 填写上一步查到的 [JWT 密钥](#only-office-secret)。未填写时只能预览，不能在线编辑。 |
+| 安全回调地址（可选） | 从 5.1.5 起支持填写 OnlyOffice 服务端访问 ZFile 的基础地址（如 `https://pan.example.com`），不带回调路径、账号密码、查询参数或锚点。 |
+
+如果浏览器和 OnlyOffice 处于不同网络（例如 Docker 内网互通），可通过「安全回调地址」指定 OnlyOffice 能连通的固定地址；留空时依次使用强制后端地址或请求自动识别的地址。该地址用于中转下载和保存回调，存储服务直接签发的直链保持原样。
+
+填写后直接点击「测试连接」（无需先保存），ZFile 服务器会检测连通性并校验密钥。通过后保存设置，打开一个 `.docx` 文件确认预览和编辑保存正常。
+
+若使用反向代理子路径（如 `https://example.com/office`），反向代理需保留子路径下的 `/web-apps/apps/api/documents/api.js` 和 `/healthcheck`。
+
+## 常见问题排查 {#troubleshooting}
+
+测试失败时，结果旁会给出「怎么解决」或「查看排查」；也可以点击「OnlyOffice」标题旁的「部署与排查」打开内置排查指南。
+
+### 打开文档提示「下载失败」 {#download-fail}
+
+浏览器能正常下载、但预览提示「下载失败」，说明 **OnlyOffice 服务器访问不到文件的下载地址**：
+
+1. **检查网络连通性**：在 OnlyOffice 容器内执行 `docker exec onlyoffice curl -I <ZFile地址或文件直链>`，能正常返回状态码才算互通。如果使用默认公网服务 `https://office.zfile.vip`，可用手机流量测试文件直链——手机流量打不开的链接，公网服务同样无法下载，需要在内网自建 OnlyOffice。
+2. **中转类存储源（本地存储、FTP、SMB 等）**：检查「安全回调地址」；留空时核对「基础设置 → 服务地址」。独立容器内填 `localhost` / `127.0.0.1` 指向的是容器自身，无法访问宿主机或其他容器。
+3. **直传类存储源（对象存储、网盘）**：检查下载地址的域名、证书和网络访问限制，确保 OnlyOffice 所在网络能够直连该地址。
+
+### 其他常见错误 {#other-errors}
+
+| 现象 | 原因与处理 |
+|---|---|
+| 测试连接超时或失败 | ZFile 服务器无法访问服务地址。确认 OnlyOffice 已完成初始化（首次需 1–2 分钟），再在 ZFile 所在机器或容器内执行 `curl -I <服务地址>/healthcheck` 检查。 |
+| 提示「文档安全令牌格式不正确」 | 安全密钥与 OnlyOffice 的 JWT 密钥不一致或未填写。用[上方命令](#only-office-secret)查看后重新填入。 |
+| 编辑器一直空白或反复断开 | ZFile 与 OnlyOffice 协议不一致（HTTPS / HTTP 混用），或反向代理未开启 WebSocket，见[反向代理配置](#reverse-proxy)。 |
+| 能编辑但保存后内容没变 | 确认 OnlyOffice 能访问 ZFile 的「安全回调地址」，且 ZFile 服务端能从 OnlyOffice 下载回存文件。 |
+
+## 文档历史（Max） {#history}
+
+开启后，每次在线编辑保存都会保留旧版本，可在编辑器内查看和恢复。
+
+<img className="zf-img-lg" src='/img/2026/11/11/office-history.webp'/>
+
+在「显示设置 → 预览服务 → OnlyOffice」中开启「文档历史」（需先填写安全密钥并激活 Max 授权）：
+
+| 设置项 | 说明 |
+|---|---|
+| 最多保留 | 每个文档最多保留的版本数。 |
+| 保留天数 | 历史版本的保留天数，`0` 表示不限。 |
+| 历史目录 | 历史版本保存在同一存储源根目录下的该目录中，默认 `.zfile-history`。 |
+| 历史目录前台可见 | 是否在前台文件列表中显示历史目录。 |
+
+开启后，在编辑器顶部「协作 → 版本历史」即可查看并恢复旧版本。通过分享链接打开的文档不提供版本历史。

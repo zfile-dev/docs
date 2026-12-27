@@ -1,0 +1,69 @@
+# 宝塔配置域名和 HTTPS
+
+宝塔的 Docker 应用商店支持直接绑定域名。下文以宝塔 Linux 面板 13.2.0、域名 `https://pan.example.com` 为例，操作时请替换为自己的域名。
+
+| 当前情况 | 跳转步骤 |
+| --- | --- |
+| 准备从应用商店安装 | [在安装表单中绑定](#bind) |
+| 已安装，目前只有 IP 和端口 | [手动添加反向代理](#manual) |
+| 网站已存在 | [管理域名](#manage) 或 [配置 HTTPS](#https) |
+
+## 准备工作 {#prepare}
+
+- **解析域名**：在域名服务商处添加 `A` 记录，主机记录填 `pan`，记录值填服务器公网 IPv4 地址。
+- **检查网站服务**：确认宝塔中 Nginx 已启动，防火墙与安全组放行 TCP `80` 和 `443` 端口（走域名反代时无需向公网开放 ZFile 的 `8080` 端口）。
+
+## 安装时绑定域名 {#bind}
+
+在「Docker → 应用商店」搜索 ZFile 并点击「安装」。在「域名」填入 `pan.example.com`（不加协议和路径），**取消勾选「允许外部访问」**，端口填一个空闲的宿主机端口（如 `8080`）。
+
+<img src="/img/install/baota/bind.webp" alt="宝塔安装表单已填写 pan.example.com 和 8080，并关闭外部端口访问" width="640" />
+
+点击「确定」完成安装后，在「Docker → 网站」即可看到自动建好的站点。访问 `http://pan.example.com` 确认打开正常，然后直接[配置 HTTPS](#https)。
+
+![安装后宝塔自动创建的 Docker 应用网站，域名为 pan.example.com](/img/install/baota/bound.webp)
+
+## 已建站，添加或更换域名 {#manage}
+
+在「Docker → 网站」找到原站点，点击「设置 → 域名管理」，输入已解析的新域名（如 `share.example.com`）并点击「添加」。
+
+![在已有站点的域名管理中输入 share.example.com，保留原域名](/img/install/baota/add-domain.webp)
+
+用新域名确认访问正常后再配置证书，如需停用旧域名则待新地址可用后再移除。参考[宝塔 Docker 网站域名管理](https://docs.bt.cn/practical-tutorials/docker-wordpress-bindomain)。
+
+## 已安装，添加反向代理 {#manual}
+
+如果安装时未绑定域名，打开「网站 → 反向代理 → 添加反代」（假设 Nginx 与 ZFile 在同一台服务器）：
+
+| 字段 | 示例值 |
+| --- | --- |
+| 域名 | `pan.example.com` |
+| 目标 | 选「URL 地址」，填 `http://127.0.0.1:8080`（替换为实际宿主机端口） |
+| 发送域名 (host) | 保留 `$http_host` |
+
+<img src="/img/install/baota/manual-proxy.webp" alt="手动添加反代项目，设置域名、目标地址和发送域名" width="600" />
+
+点击「确定」，随后在反代项目列表中配置 SSL（流程与下方相同）。
+
+## 配置 HTTPS {#https}
+
+在「Docker → 网站」点击对应域名的「未部署」，或打开「设置 → SSL」。已有证书文件时直接跳至[导入已有证书](#import)。
+
+![Docker 应用站点的 SSL 证书入口](/img/install/baota/ssl-entry.webp)
+
+### 申请免费证书 {#free}
+
+选择「免费证书 → 申请证书」，品牌选 Let's Encrypt 并勾选域名：
+
+- **文件验证**：适用于已解析且公网能访问 80 端口的普通域名。
+- **DNS 验证**：适用于通配符域名或未开放 80 端口的环境，按提示配置解析即可。
+
+<img src="/img/install/baota/free.webp" alt="已选择 Let's Encrypt、文件验证和要申请的域名" width="560" />
+
+点击「申请证书」，签发后确认状态为已部署（若显示待部署，在列表中手动点击「部署」）。
+
+### 导入已有证书 {#import}
+
+选择「当前证书」，左侧「密钥 (KEY)」填私钥，右侧「证书 (PEM 格式)」填完整证书链，点击「保存并启用证书」。
+
+<img src="/img/install/baota/https.webp" alt="已选中当前证书，左侧是密钥，右侧是证书链" width="680" />

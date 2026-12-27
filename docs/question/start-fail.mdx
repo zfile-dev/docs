@@ -1,50 +1,40 @@
+import ConfigPathTable from '@site/component/ConfigPathTable';
+import DeployCommand from '@site/component/doc/DeployCommand';
+
 # 启动失败 / 无法访问怎么办？
 
-先在服务器本机执行：
+先在服务器本机检查是否有服务响应。若更改了端口，用实际端口替换 `8080`。群晖套件和飞牛应用默认使用 `8899`。
 
 ```bash
 curl -I http://127.0.0.1:8080
 ```
 
-- 返回 HTTP 响应，说明 ZFile 已启动；外部仍无法访问通常是防火墙、安全组、端口映射或反向代理问题。
+- 有 HTTP 响应时，先确认返回的是 ZFile 页面。若只有外部无法访问，再检查防火墙、安全组、端口映射和反向代理。
 - 返回 `Connection refused`，说明端口没有监听，需要检查服务状态和日志。
 
-如果修改过端口，请将 `8080` 换成实际端口。
+## 查看状态、诊断和日志 {#logs}
 
-## 使用一键脚本诊断
+<DeployCommand mode="logs" />
 
-通过官方一键脚本安装时，在脚本所在目录执行：
+如果 ZFile 仍在运行且已接入 [MCP 服务](/advanced/mcp#verify)，也可以让 AI 只读查询运行日志。
 
-```bash
-./install.sh status
-./install.sh doctor
-./install.sh logs -n 200
-```
+### 日志文件位置
 
-Docker 手工部署可执行：
+程序运行日志为日志目录下的 `zfile.log`，默认位置如下：
 
-```bash
-docker ps -a --filter name=zfile-pro
-docker logs --tail 200 zfile-pro
-```
-
-5.0 统一安装包的默认容器名为 `zfile-pro`；从旧开源版升级且未重建容器时，容器名可能仍为 `zfile`。
-
-Linux 压缩包部署可在安装目录执行 `./bin/status.sh` 和 `./bin/log.sh`。默认日志目录为 `~/.zfile-v4/logs`。
-
-## 不需要单独安装 JDK
-
-当前官方 Linux / Windows 安装包和 Docker 镜像已经包含运行所需环境，不再要求安装 JDK 8。不要使用旧教程中的 `java -jar` 或 JDK 8 启动方式，直接使用安装包自带的启动脚本。
+<ConfigPathTable columns={['logs']} />
 
 ## 端口冲突
 
-默认端口为 `8080`。Linux 启动脚本会在启动前检查端口占用，并提示修改 `application.properties` 中的 `server.port`。也可以手动检查：
+默认端口为 `8080`。Linux / Windows 安装包启动时会检查端口占用，在交互终端中可以直接输入新端口，管理器会写入 `application.properties` 中的 `server.port`。也可以手动检查：
 
 ```bash
 ss -ltnp | grep ':8080'
 ```
 
 Docker 部署需要确保宿主机端口没有被占用，并检查 `-p 宿主机端口:8080` 是否正确。
+
+群晖 / 飞牛套件若提示端口 `8899` 已被占用，请先停用占用该端口的程序。
 
 ## 数据目录权限
 
@@ -64,3 +54,14 @@ ufw allow 8080/tcp
 ```
 
 如果通过 Nginx、1Panel 或宝塔反向代理，请同时确认代理目标是 ZFile 的实际监听地址和端口。
+
+
+## 登录页验证码不显示 {#captcha}
+
+1. 强制刷新页面。打开浏览器开发者工具的「网络」，点击验证码重新加载。
+2. 如果请求返回 HTML、403 或 502，检查反向代理是否把 API 请求转到了前端、拦截了请求或缓存了响应。
+3. 如果请求返回 500，按[上方步骤](#logs)查看同一时间的错误。
+
+## 升级或接入 CDN 后白屏 {#blank}
+
+在浏览器开发者工具的「网络」中重新加载页面。若脚本请求返回 404 或返回了 HTML，先绕过 CDN 访问源站。源站正常时刷新 CDN 中缓存的旧页面，关闭对本站脚本的自动改写。源站也异常时，检查[前后端版本和静态资源目录](/question/separation-of-front-end-and-backend)。

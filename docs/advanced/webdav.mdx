@@ -1,0 +1,73 @@
+---
+title: WebDAV 服务
+---
+
+# WebDAV 服务（Pro）
+
+开启后，可通过 Windows 资源管理器、macOS 访达、RaiDrive、手机文件管理器等 WebDAV 客户端，像挂载网络磁盘一样浏览、上传和下载 ZFile 中的文件。
+
+:::info 本页介绍如何用 WebDAV 访问 ZFile
+
+如需把其他 WebDAV 服务接入为 ZFile 的存储源，请看 [WebDAV 存储源](/example/webdav)。
+
+:::
+
+## 开启 {#enable}
+
+进入管理后台「网络与服务 → WebDAV」，打开「WebDAV」开关，点击「保存 WebDAV 设置」。
+
+## 访问地址 {#address}
+
+页面上的「访问地址」可直接复制：
+
+| 访问范围 | 地址 |
+|---|---|
+| 全部存储源 | `https://<你的域名>/webdav`（每个存储源显示为一个文件夹） |
+| 单个存储源 | `https://<你的域名>/webdav/<存储源别名>`（在页面下拉框选择对应存储源） |
+
+## 登录账号 {#account}
+
+- **ZFile 用户**：使用 ZFile 用户名和密码登录（含 LDAP 用户），可见范围和操作权限与网页端一致。
+- **匿名访问**：用户名填 `guest`，密码任意填写（不能为空）。需确保 guest 用户处于启用状态，可在页面点击「编辑 guest 权限」调整。
+
+设置了密码的文件夹无法通过 WebDAV 访问（WebDAV 协议不支持输入目录密码）。
+
+## 下载方式 {#download-mode}
+
+| 选项 | 说明 |
+|---|---|
+| 服务器中转 | 文件经 ZFile 服务器传输给客户端，兼容性好，速度受服务器带宽限制。 |
+| 跳转直链 | 重定向到存储源实际下载地址，不占用服务器带宽，但部分客户端不支持跟随跳转。 |
+
+## 客户端连接示例 {#clients}
+
+### Windows {#windows}
+
+右键「此电脑 → 映射网络驱动器」，填写访问地址，勾选「使用其他凭据连接」并输入 ZFile 账号密码。
+
+Windows 自带客户端有两个默认限制：
+
+- **默认仅允许 HTTPS 认证**：公网建议通过反向代理配置 HTTPS（见[反向代理配置](/question/nginx-proxy-config)）。仅在局域网用 HTTP 时，可将注册表 `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters` 下的 `BasicAuthLevel` 改为 `2`，重启 WebClient 服务或电脑生效。
+- **单文件上限 50 MB**：需传输更大文件时，将同一位置的 `FileSizeLimitInBytes` 改为 `4294967295`（约 4 GB）。
+
+也可改用 RaiDrive 等第三方客户端，不受上述限制。
+
+### macOS {#macos}
+
+在访达中按 `⌘ + K`（「前往 → 连接服务器」），输入访问地址并登录即可。
+
+### 手机 {#mobile}
+
+iOS 可使用 Documents、FE 文件管理器等 App，Android 可使用 Solid Explorer、CX 文件管理器等 App，添加 WebDAV 连接并填入地址和账号密码。
+
+## 常见问题 {#faq}
+
+### 一直提示输入密码 {#auth-loop}
+
+- 确认 WebDAV 已开启并保存。
+- 确认账号密码正确且未被禁用；匿名访问时确认 guest 用户已启用。
+- Windows 使用 HTTP 地址时见[上文](#windows)。
+
+### 能看到存储源，但部分文件夹打不开 {#forbidden}
+
+该文件夹设置了目录密码，或当前用户无访问权限。可切换有权限的账号，或在后台「用户与权限」中调整授权。

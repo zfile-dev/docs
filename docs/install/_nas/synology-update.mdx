@@ -1,0 +1,44 @@
+import Shot from '@site/component/doc/Shot';
+import PackageDownload from '@site/component/doc/PackageDownload';
+import { Method } from '@site/component/install-wizard/Choices';
+
+<Method id="source">
+
+### 通过套件中心更新 {#dsm-update-from-source}
+
+先[添加 ZFile 套件来源](/install/guide?platform=synology&method=source#dsm-add-package-source)。之前手动安装的套件也能通过此来源更新。
+
+DSM 每天自动检查一次套件更新。ZFile Pro 有新版本时，桌面右上角的「消息」中会提示「ZFile Pro 已可更新」，点击「此处」即可打开套件中心。
+
+在套件中心「已安装」的「可用更新」中找到 ZFile Pro，点击「更新」。
+
+<Shot src="/img/2026/11/09/nas-dsm/source-u01-update.png" alt="检查可用更新" />
+
+确认第三方套件提示，点击「同意」。
+
+<Shot src="/img/2026/11/09/nas-dsm/source-u02-agree.png" alt="选择 ZFile Pro 更新" />
+
+更新约需半分钟，完成后 ZFile Pro 自动启动。
+
+<Shot src="/img/2026/11/09/nas-dsm/source-u04-updated.png" alt="确认已更新的版本" />
+
+:::tip 提示
+
+- 套件中心会缓存套件来源的内容，新版本发布后可能要等待约半小时，重新打开套件中心后才会出现在「可用更新」中。
+- DSM「设置 → 自动更新」只会自动安装 Synology 提供的套件，来自套件来源的 ZFile Pro 需要在「可用更新」中手动点击「更新」。
+
+:::
+
+</Method>
+
+<Method id="manual">
+
+### 通过套件中心手动更新 {#dsm-update-manual}
+
+按群晖处理器架构下载更新套件：
+
+<PackageDownload platform="synology" />
+
+在套件中心点击「手动安装 → 浏览」选择下载好的文件，点击「下一步」并「同意」第三方套件提示即可。DSM 会自动识别为更新，不要先卸载当前版本。
+
+</Method>

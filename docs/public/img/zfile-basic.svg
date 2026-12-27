@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none" role="img" aria-labelledby="zf-fold-title">
+  <title id="zf-fold-title">ZFile · 折页 Z</title>
+  <defs>
+    <linearGradient id="zf-fold-top-fill" x1="24" y1="44" x2="134" y2="72" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#68B5FF"/>
+      <stop offset="1" stop-color="#409EFF"/>
+    </linearGradient>
+    <linearGradient id="zf-fold-spine-fill" x1="111" y1="67" x2="42" y2="117" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1759CF"/>
+      <stop offset="1" stop-color="#2679ED"/>
+    </linearGradient>
+    <linearGradient id="zf-fold-base-fill" x1="27" y1="109" x2="126" y2="136" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2589F5"/>
+      <stop offset="1" stop-color="#409EFF"/>
+    </linearGradient>
+  </defs>
+  <path d="M103 64H136V72L49 136H28C21.4 136 16 130.6 16 124V121L103 64Z" fill="url(#zf-fold-spine-fill)"/>
+  <path d="M38 26H67C72 26 76 28 79 32L91 47H26V38C26 31.4 31.4 26 38 26Z" fill="#A4D2FF"/>
+  <path d="M28 44H123C130.2 44 136 49.8 136 57V72H28C21.4 72 16 66.6 16 60V56C16 49.4 21.4 44 28 44Z" fill="url(#zf-fold-top-fill)"/>
+  <path d="M29 45H122C129.2 45 135 50.8 135 58" stroke="#FFF" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/>
+  <path d="M40 105H124C130.6 105 136 110.4 136 117V124C136 130.6 130.6 136 124 136H28C21.4 136 16 130.6 16 124V122L40 105Z" fill="url(#zf-fold-base-fill)"/>
+  <path d="M44 106H123" stroke="#FFF" stroke-opacity=".2" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="119" cy="120" r="6" fill="#F8C64E"/>
+</svg>

@@ -1,95 +1,49 @@
 # 文件名乱码如何处理？
 
-现象为中文显示异常或者文件过滤对中文目录无效，因为系统没有使用 utf8 编码，导致不支持中文.
+文件名乱码通常有两类原因：运行 ZFile 的系统没有使用 UTF-8 编码，或 FTP / SFTP 服务器的文件名编码与存储源设置不一致。
 
-## 查看当前系统编码
+## FTP / SFTP 存储源乱码
 
-```bash showLineNumbers
+如果只有 FTP / SFTP 存储源出现乱码，请编辑该存储源，修改「编码格式」。该选项表示服务器上文件夹及文件**名称**的编码，不影响文件内容。
+
+不确定服务器使用哪种编码时，填好连接信息后点击「编码格式」下方的「自动检测」，ZFile 会读取服务器上的文件名，列出可用的编码及示例文件名。能确定推荐编码时会自动选中，也可以在候选中找到示例显示正常的一项点击「使用」，最后保存存储源。常见的有 `UTF-8`，以及较老的 Windows 服务器常用的 `GBK`。
+
+## 系统编码导致乱码
+
+现象为本地存储等中文显示异常，或文件过滤对中文目录无效。
+
+:::tip 提示
+
+官方 Docker 镜像已内置 `LANG=C.UTF-8`，一般不会遇到这个问题，以下内容主要针对 Linux 安装包。
+
+:::
+
+### 查看当前系统编码
+
+```bash
 locale
 ```
 
-会出现以下内容：
+`LANG`、`LC_CTYPE` 等为 `xxx.UTF-8`（如 `en_US.UTF-8`）才正常，如果为 `POSIX`、`C` 或其他值，可能就是不支持中文的编码。
 
-```bash showLineNumbers
-[root@VM-0-8-centos]~# locale
-LANG=en_US.UTF-8
-LC_CTYPE="en_US.UTF-8"
-LC_NUMERIC="en_US.UTF-8"
-LC_TIME="en_US.UTF-8"
-LC_COLLATE="en_US.UTF-8"
-LC_MONETARY="en_US.UTF-8"
-LC_MESSAGES="en_US.UTF-8"
-LC_PAPER="en_US.UTF-8"
-LC_NAME="en_US.UTF-8"
-LC_ADDRESS="en_US.UTF-8"
-LC_TELEPHONE="en_US.UTF-8"
-LC_MEASUREMENT="en_US.UTF-8"
-LC_IDENTIFICATION="en_US.UTF-8"
-LC_ALL=
+### 查看系统支持的编码
+
+```bash
+locale -a | grep -i utf
 ```
 
-一般为 `xxx.UTF-8` 才正常，如果为 `POSIX` 或其他的话，可能就是不支持中文的编码.
+输出中出现的 `C.utf8`、`en_US.utf8`、`zh_CN.utf8` 等都可以使用，要保证后面设置的值出现在该列表中。
 
-## 查看系统支持的编码
+### 设置系统编码
 
-```bash showLineNumbers
-locale -a
-```
+以设置为 `en_US.UTF-8` 为例，使用 systemd 的发行版可以执行：
 
-会出现以下内容：
-```bash showLineNumbers
-[root@JM-SRV-WEB ~]# locale -a
-C
-C.utf8
-POSIX
-en_AG
-en_AU
-en_AU.utf8
-en_BW
-en_BW.utf8
-en_CA
-en_CA.utf8
-en_DK
-en_DK.utf8
-en_GB
-en_GB.iso885915
-en_GB.utf8
-en_HK
-en_HK.utf8
-en_IE
-en_IE.utf8
-en_IE@euro
-en_IL
-en_IN
-en_NG
-en_NZ
-en_NZ.utf8
-en_PH
-en_PH.utf8
-en_SC.utf8
-en_SG
-en_SG.utf8
-en_US
-en_US.iso885915
-en_US.utf8
-en_US@ampm.UTF-8
-en_ZA
-en_ZA.utf8
-en_ZM
-en_ZW
-en_ZW.utf8
-```
-
-可能显示的内容有多有少，显示的内容为系统支持的编码，一般来说，设置成 `en_US.UTF-8` 或 `C.utf8` 或 `zh_CN.utf8`，都是正常的. （要保证设置的值出现在上述列表中）
-
-## 设置系统编码
-
-已设置为 `en_US.UTF-8` 为例：
-
-```bash showLineNumbers
+```bash
 localectl set-locale LANG=en_US.UTF-8
 ```
 
-## 重启系统
+没有 `localectl` 的系统，请按发行版文档修改 locale 配置文件。
 
-**重启你的服务器，而不是重启 zfile**，重启后再去 zfile 查看中文编码是否正常。
+### 让新设置生效
+
+重新登录后用 `locale` 检查，再重启 ZFile。使用系统服务时，还要确认服务进程继承了正确的语言环境。

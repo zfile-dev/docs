@@ -1,23 +1,56 @@
+import ConfigPathTable from '@site/component/ConfigPathTable';
+
 # 如何备份 / 迁移程序数据？
 
-备份前先确认正在使用 SQLite 还是 MySQL。可在后台仪表盘的运行信息中查看，也可以检查 `application.properties` 中的 `spring.datasource.url`。
+先在后台「仪表盘」查看数据库类型，再按下方对应步骤备份。
 
-除数据库外，建议同时备份自定义 `application.properties`。如果本地存储文件也放在本机或 Docker 映射目录中，需要单独备份这些文件；数据库备份不包含网盘中的实际文件。
+**数据库只保存账号、站点设置等数据，不包含网盘中的实际文件。** 请另行备份本地存储中的文件和自定义的 `application.properties`。
+
+Docker 容器重建前先核对实际挂载，避免把空目录挂到原数据库的位置。先完成正在进行的上传，缩略图可以重新生成。使用 Compose 时保管好配置文件及数据库密码。
 
 ## SQLite
 
-为避免复制过程中数据库仍在写入，请先停止 ZFile，再复制整个 `db` 目录，不要只复制其中一个文件。
+为避免复制过程中数据库仍在写入，请先停止 ZFile，再复制整个 `db` 目录，不要只复制其中一个文件。各部署方式的默认位置见下表。
 
-- Windows 默认目录：`%USERPROFILE%\.zfile-v4\db`
-- Linux 默认目录：`~/.zfile-v4/db`
-- Docker 安装向导默认目录：`/root/zfile-pro/db`
-- Linux 一键脚本：以安装时填写的“数据库及日志目录”为准，默认是执行脚本用户的 `~/.zfile-v4/db`
+<ConfigPathTable columns={['config', 'db']} />
 
-Docker 路径指宿主机目录，以实际 `docker run -v` 或 Compose `volumes` 左侧路径为准。迁移时将整个目录复制到新服务器对应位置，确认权限正确后再启动 ZFile。
+- Docker 行列的是宿主机默认路径。核对指向容器 `/root/.zfile-v4/db` 的挂载源，备份这个目录。用过自定义 Compose 文件的，请以文件里的映射为准。
+- 修改过 `zfile.db.path` 的，以配置值为准。已注册服务的用户请先按[安装环境](/config/config-path)核对服务使用的数据库路径。
+
+迁移时将整个目录复制到新服务器对应位置，确认权限正确后再启动 ZFile。
+
+<details>
+<summary>重建 Docker 容器前，如何确认数据库已经保存在宿主机？</summary>
+
+将 `zfile-pro` 换成实际容器名。查看右侧为 `/root/.zfile-v4/db` 的那一行，备份左侧目录。
+
+```bash
+docker inspect -f '{{range .Mounts}}{{printf "宿主机: %-32s -> 容器内: %s\n" .Source .Destination}}{{end}}' zfile-pro
+```
+
+如果数据库在容器内或匿名卷里，先停机，将数据库复制到一个新的空目录。确认新容器挂载该目录并能用原账号登录后，再处理旧容器。
+
+```bash
+docker stop zfile-pro
+mkdir -p /root/zfile-backups
+backup=$(mktemp -d /root/zfile-backups/db.XXXXXX) &&
+  docker cp zfile-pro:/root/.zfile-v4/db/. "$backup/" &&
+  printf '数据库副本保存在 %s\n' "$backup"
+```
+
+</details>
+
+:::tip 更新时的自动备份
+
+Linux / Windows 安装包通过 `./bin/update.sh` 或 `ZFile 管理器.bat` 更新时，会把程序、静态资源、`application.properties` 备份到安装目录下的 `backup/`；使用 SQLite 时还会在停止服务后一并备份数据库，可通过 `--rollback` 回滚。这只是更新前的快照，不能代替定期备份。
+
+MySQL / PostgreSQL 属于外部数据库，管理器不会自动备份，更新前请按下文自行备份。
+
+:::
 
 ## MySQL
 
-使用 MySQL 时，ZFile 的 `db` 挂载目录不是业务数据库备份。请使用 MySQL 的备份工具：
+使用 MySQL 时，ZFile 的 `db` 目录不包含业务数据。请使用 MySQL 的备份工具：
 
 ```bash
 mysqldump --single-transaction --routines --triggers -u root -p zfile > zfile.sql
@@ -31,11 +64,27 @@ mysql -u root -p zfile < zfile.sql
 
 如果 MySQL 也由安装向导的 Docker Compose 创建，还应保留 Compose 文件和 MySQL 数据卷配置；跨服务器迁移优先使用 `mysqldump`，不要在 MySQL 运行时直接复制 `/var/lib/mysql`。
 
+## PostgreSQL
+
+使用 PostgreSQL 自带的 `pg_dump` 备份：
+
+```bash
+pg_dump -U zfile -d zfile -F c -f zfile.dump
+```
+
+恢复到已创建的空数据库：
+
+```bash
+pg_restore -U zfile -d zfile zfile.dump
+```
+
+用户名、数据库名请以 `spring.datasource.username` 和 `spring.datasource.url` 中的实际值为准。
+
 ## 迁移检查
 
 1. 停止旧实例并完成数据库备份。
 2. 复制 `application.properties` 和本地存储文件。
-3. 在新实例恢复数据库，确认数据库路径、MySQL 地址和本地存储挂载路径正确。
+3. 在新实例恢复数据库，确认数据库路径、MySQL / PostgreSQL 地址和本地存储挂载路径正确。
 4. 启动后检查用户、存储源、分享和权限数据，再切换域名或流量。
 
 不要让新旧实例同时连接同一个 SQLite 文件。
