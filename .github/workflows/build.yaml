@@ -57,11 +57,18 @@ jobs:
           username: ${{ secrets.USERNAME_DOCKER_HUB }}
           password: ${{ secrets.PASSWORD_DOCKER_HUB }}
 
+      - name: Get SWR registry from the publishing repository
+        id: swr
+        if: steps.qemu.outcome == 'success'
+        env:
+          SWR: ${{ secrets.REPO_SWR }}
+        run: echo "registry=${SWR%%/*}" >> "$GITHUB_OUTPUT"
+
       - name: Log in to Huawei Cloud SWR
         if: steps.qemu.outcome == 'success'
         uses: docker/login-action@v3
         with:
-          registry: swr.cn-north-1.myhuaweicloud.com
+          registry: ${{ steps.swr.outputs.registry }}
           username: ${{ secrets.USERNAME_SWR }}
           password: ${{ secrets.PASSWORD_SWR }}
 
