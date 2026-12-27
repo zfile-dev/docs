@@ -100,7 +100,10 @@ function InteractiveWizard({ nasGuides }) {
         ))}
       </div>
       <div id="install-env">
-        <h2>{update ? '原安装环境' : '安装环境'}</h2>
+        <div className="zf-env-heading">
+          <h2>{update ? '原安装环境' : '安装环境'}</h2>
+          {!update && <span>还没有服务器？<a href="/ad/">查看推荐和优惠</a></span>}
+        </div>
         <Choices label="安装环境" items={PLATFORMS} value={platform} icons={PLATFORM_ICONS}
           onChange={(platform) => choose({ platform })} />
       </div>

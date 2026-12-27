@@ -1,4 +1,4 @@
-// Rspress 默认按顶栏分组。本站顶栏全是外链，改用侧栏顺序，并收录还没加入侧栏的页面。
+// 按文档侧栏顺序生成索引，并收录还没加入侧栏的页面。
 export function renderLlms({ title, siteOrigin, sections }, navigation) {
   const pages = new Map(sections.flatMap(section => section.pages.map(page => [page.routePath, page])));
   const lines = [

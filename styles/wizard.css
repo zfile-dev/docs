@@ -73,6 +73,17 @@
   line-height: 1.5;
 }
 .rp-doc .zf-wizard h2::before { display: none; }
+.zf-env-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 24px 0 12px;
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+}
+.rp-doc .zf-wizard .zf-env-heading h2 { margin: 0; color: var(--rp-c-text-1); }
 .rp-doc .zf-wizard h3 { font-size: 18px; }
 .rp-doc .zf-wizard p { margin: 14px 0; }
 .zf-wizard :is(h2, h3, h4, section, div)[id] {

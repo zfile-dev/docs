@@ -1,0 +1,90 @@
+.zf-editions {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 24px 16px;
+}
+.zf-editions section {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 1.5vw, 24px);
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 12px;
+  font-size: 15px;
+}
+.rp-doc .zf-editions h2 { margin: 0; font-size: 22px; }
+.rp-doc .zf-editions h2::before { display: none; }
+.rp-doc .zf-editions section > p, .rp-doc .zf-editions + p {
+  margin: 6px 0 0;
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+}
+.rp-doc .zf-editions ul {
+  margin-block: 18px 22px;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+.rp-doc .zf-editions li + li { margin-top: 7px; }
+.zf-editions li::marker { color: var(--rp-c-brand); }
+.zf-edition-actions { margin-top: auto; }
+.rp-doc .zf-edition-actions p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.rp-doc .zf-edition-actions a {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding-inline: 6px;
+  border-radius: 8px;
+  color: var(--rp-c-bg);
+  background: var(--rp-c-brand);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.rp-doc .zf-edition-actions a[href^="/"] {
+  color: var(--rp-c-brand-dark);
+  background: var(--rp-c-brand-tint);
+}
+.rp-doc .zf-edition-actions a:hover {
+  color: var(--rp-c-bg);
+  background: var(--rp-c-brand-dark);
+  text-decoration: none;
+}
+.rp-doc .zf-edition-table :is(th, td) {
+  min-width: 0;
+  padding: 10px clamp(4px, 1vw, 16px);
+}
+.rp-doc .zf-edition-table :is(th, td):first-child {
+  width: 46%;
+  padding-left: 12px;
+}
+.rp-doc .zf-edition-table :is(th, td):not(:first-child) {
+  width: 18%;
+  text-align: center;
+  white-space: nowrap;
+}
+@container (max-width: 840px) {
+  .zf-editions section { grid-column: 1 / -1; }
+  .rp-doc .zf-editions ul { margin-block: 12px 16px; }
+}
+@container (550px <= width <= 840px) {
+  .zf-editions section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr auto 1fr;
+    column-gap: 24px;
+  }
+  .rp-doc .zf-editions h2 { align-self: end; }
+  .rp-doc .zf-editions ul {
+    grid-area: 1 / 2 / 4 / 3;
+    margin: auto 0;
+  }
+  .zf-edition-actions { margin-top: 16px; }
+}

@@ -38,6 +38,9 @@ export default defineConfig({
   themeConfig: {
     llmsUI: false,
     nav: [
+      { text: '版本对比', link: '/editions' },
+      { text: '更新日志', link: '/changelog' },
+      { text: '服务器推荐', link: '/ad/' },
       { text: '官网', link: 'https://zfile.vip' },
       { text: '演示站', link: 'https://demo.zfile.vip' },
       {

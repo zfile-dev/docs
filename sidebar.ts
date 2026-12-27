@@ -8,7 +8,12 @@ export const sidebar: Sidebar = {
     },
     {
       "text": "安装向导",
+      "tag": "推荐",
       "link": "/install/guide"
+    },
+    {
+      "text": "版本对比",
+      "link": "/editions"
     },
     {
       "text": "部署与配置",
@@ -17,6 +22,7 @@ export const sidebar: Sidebar = {
       "items": [
         {
           "text": "配置文件与运行目录",
+          "tag": "必看",
           "link": "/config/config-path"
         },
         { "text": "Docker 容器访问宿主机配置", "link": "/config/docker-folders" },
@@ -118,6 +124,7 @@ export const sidebar: Sidebar = {
     },
     {
       "text": "存储源示例配置",
+      "tag": "常用",
       "collapsible": true,
       "collapsed": true,
       "items": [
@@ -216,6 +223,7 @@ export const sidebar: Sidebar = {
     },
     {
       "text": "服务器推荐",
+      "tag": "优惠",
       "link": "/ad/"
     }
   ],

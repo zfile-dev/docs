@@ -1,5 +1,6 @@
 @import "./assistant.css";
 @import "./start.css";
+@import "./editions.css";
 @import "./wizard.css";
 @import "./docker-settings.css";
 @import "./components.css";
@@ -216,6 +217,14 @@ html.rp-dark .rp-doc img.zf-storage-icon { color-scheme: dark; }
 .rp-doc figure img, .rp-doc p img { height: auto; }
 .rp-doc details summary { cursor: pointer; }
 
+html .rp-sidebar-item__right { gap: 6px; }
+html .rp-sidebar-item .rp-badge {
+  height: 20px;
+  padding: 0 6px;
+  color: var(--rp-c-brand-dark);
+  background: var(--rp-c-brand-tint);
+}
+
 html .rp-sidebar-item[href="/config/docker-folders"] {
   padding-right: 6px;
   letter-spacing: -0.4px;
@@ -238,6 +247,11 @@ html .rp-search-button {
   min-width: 196px;
   gap: 14px;
   padding: 0 12px;
+}
+@media (max-width: 959px) {
+  html .rp-search-button { display: none; }
+  html .rp-search-button--mobile { display: flex; }
+  html .rp-nav-menu { --rp-nav-menu-item-gap: 16px; }
 }
 html .rp-search-button__hotkey {
   padding: 2px 7px;
