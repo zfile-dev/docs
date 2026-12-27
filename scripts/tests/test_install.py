@@ -381,7 +381,7 @@ echo "$*" >> "$HOME/systemctl.calls"
 case "$1" in
     list-unit-files)
         printf "%s enabled\nautovt@.service disabled\n" "$TEST_SERVICE"
-        [ -z "${TEST_ALIAS:-}" ] || echo "$TEST_ALIAS alias"
+        [ -z "${TEST_ALIAS:-}" ] || printf '%s alias\nother.service enabled\n' "$TEST_ALIAS"
         [ -z "${TEST_CONFLICT:-}" ] || echo "$TEST_CONFLICT enabled"
         ;;
     show)
@@ -623,7 +623,9 @@ esac''')
         self.assertNotIn("stop custom-alias.service", calls)
         queries = [call for call in calls if call.startswith("show ")]
         self.assertEqual(1, len(queries))
-        self.assertIn("custom-alias.service zfile.service", queries[0])
+        units = queries[0].split(" -p ", 1)[0].split()[1:]
+        self.assertEqual(1, units.count("custom-alias.service"))
+        self.assertEqual(1, units.count("zfile.service"))
 
     @unittest.skipUnless(Path("/run/systemd/system").is_dir(), "需要 systemd 环境")
     def test_distinct_services_for_same_directory_fail_before_stop(self):
