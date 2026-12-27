@@ -50,42 +50,37 @@ jobs:
           driver-opts: |
             image=moby/buildkit:v0.30.0
 
+      - name: Log in to Docker Hub
+        if: steps.qemu.outcome == 'success'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.USERNAME_DOCKER_HUB }}
+          password: ${{ secrets.PASSWORD_DOCKER_HUB }}
+
+      - name: Log in to Huawei Cloud SWR
+        if: steps.qemu.outcome == 'success'
+        uses: docker/login-action@v3
+        with:
+          registry: swr.cn-north-1.myhuaweicloud.com
+          username: ${{ secrets.USERNAME_SWR }}
+          password: ${{ secrets.PASSWORD_SWR }}
+
       - name: Publish Docker images
         if: steps.qemu.outcome == 'success'
         shell: bash
         env:
-          ALL_SECRETS: ${{ toJSON(secrets) }}
+          DOCKER_HUB: ${{ secrets.REPO_DOCKER_HUB }}
+          SWR: ${{ secrets.REPO_SWR }}
           BUILDX_NO_DEFAULT_ATTESTATIONS: 1
         run: |
           set -euo pipefail
-          export -n ALL_SECRETS
           version="$(TZ=Asia/Shanghai date +%Y-%m-%d_%H-%M-%S)_$(git rev-parse --short HEAD)"
-          tags=()
-          while read -r key; do
-            suffix=${key#REPO_}
-            repo=$(jq -r --arg key "$key" '.[$key] // empty' <<< "$ALL_SECRETS")
-            username=$(jq -r --arg key "USERNAME_$suffix" '.[$key] // empty' <<< "$ALL_SECRETS")
-            password=$(jq -r --arg key "PASSWORD_$suffix" '.[$key] // empty' <<< "$ALL_SECRETS")
-            if [[ -z "$repo" || -z "$username" || -z "$password" ]]; then
-              echo "::error::Missing secret $key, USERNAME_$suffix or PASSWORD_$suffix"
-              exit 1
-            fi
-
-            registry=${repo%%/*}
-            if [[ "$registry" != *.* && "$registry" != *:* && "$registry" != localhost ]]; then
-              registry=docker.io
-            fi
-            printf '%s' "$password" | docker login "$registry" -u "$username" --password-stdin
-            tags+=(-t "${repo}:latest" -t "${repo}:$version")
-          done < <(jq -r 'keys[] | select(startswith("REPO_"))' <<< "$ALL_SECRETS")
-          unset ALL_SECRETS password
-          if (( ${#tags[@]} == 0 )); then
-            echo "::error::No REPO_* secrets configured"
-            exit 1
-          fi
-
+          echo "Image tag: $version"
           # SWR 基础版需要 Docker media type，并关闭构建证明。
-          docker buildx build "${tags[@]}" \
+          docker buildx build \
+            -t "$DOCKER_HUB:latest" -t "$DOCKER_HUB:$version" \
+            -t "$SWR:latest" -t "$SWR:$version" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --platform linux/amd64,linux/arm64 \
             --provenance=false --sbom=false \
             --cache-from type=gha --cache-to type=gha,mode=max \
